@@ -1,0 +1,13 @@
+# 初期パッケージ一覧（技術選定書 v0.2 の推奨構成）
+# 初回構築者が Python 3.13.17 の venv でインストールし、pip freeze で確定版に更新すること
+fastapi
+uvicorn[standard]
+pydantic
+python-multipart
+Pillow
+SQLAlchemy
+Alembic
+argon2-cffi
+google-genai
+cryptography
+pytest
