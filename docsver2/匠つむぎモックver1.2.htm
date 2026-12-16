@@ -1,0 +1,2338 @@
+<!DOCTYPE html><html lang="ja"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>匠つむぎ — インタラクティブプロトタイプ</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#233C59',
+        'on-primary': '#FFFFFF',
+        'primary-hover': '#18324E',
+        'primary-container': '#EAF1FF',
+        'on-primary-container': '#18324E',
+        'surface': '#F7F6F2',
+        'on-surface': '#262626',
+        'on-surface-variant': '#666666',
+        'surface-container': '#FFFFFF',
+        'surface-container-low': '#FDFCF8',
+        'outline': '#DDDCD6',
+        'outline-focus': '#233C59',
+        'accent': '#B89B65',
+        'on-accent': '#261900',
+        'success': '#2E5E3F',
+        'on-success': '#FFFFFF',
+        'success-container': '#E4F0E5',
+        'on-success-container': '#173522',
+        'warning': '#8A6100',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FFF4D6',
+        'on-warning-container': '#402D02',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690005',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+      },
+      fontFamily: {
+        'display': ['"Noto Serif JP"', 'sans-serif'],
+        'headline': ['"Noto Sans JP"', 'sans-serif'],
+        'title': ['"Noto Sans JP"', 'sans-serif'],
+        'body': ['"Noto Sans JP"', 'sans-serif'],
+        'label': ['"Noto Sans JP"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-sm': ['28px', { lineHeight: '36px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '34px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['16px', { lineHeight: '24px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'label-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;family=Noto+Serif+JP:wght@600;700&amp;family=Source+Code+Pro:wght@400&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+
+  <!-- React Native View / SafeAreaView 相当のルートコンテナ（モバイル320px〜・PCレスポンシブ対応） -->
+  <div id="app-root" class="min-h-[884px] w-full overflow-x-hidden flex flex-col items-center bg-surface" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="w-full max-w-[600px] min-h-[884px] flex flex-col bg-surface border-x border-outline/40 pb-[env(safe-area-inset-bottom)]" data-stitch-vh="min-h-[884px]===min-h-screen">
+      <div id="view-container" class="flex-1 flex flex-col"></div>
+      <div id="bottom-nav-container"></div>
+      <div id="modal-container"></div>
+    </div>
+  </div>
+
+  <script data-stitch-original-script="1c07859dc58df95e===../../images/mino_hero_pottery.jpg|||483e425b3c850f47===../../images/kutani_pottery.jpg|||2ec88acf7ef712b4===../../images/tokoname_teapot.jpg|||ac0dddfc181eadad===../../images/mino_draft_chawan.jpg|||3c4b9368160c203a===../../images/mino_recent_plate.jpg|||1c07859dc58df95e===../../images/mino_hero_pottery.jpg|||3c4b9368160c203a===../../images/mino_recent_plate.jpg">
+    (function () {
+      // =========================================================================
+      // 1. 設定・定数（将来的にバックエンド/設定ファイルへ分離）
+      // =========================================================================
+      // ※以下は要件定義書上の未確定値を含む仮設定（後から変更可能）
+      const APP_CONFIG = {
+        photoLimits: {
+          Instagram: { maxCount: 10, maxSizeMb: 8, maxSizeBytes: 8 * 1024 * 1024, formats: ['image/jpeg', 'image/png'] },
+          Facebook: { maxCount: 10, maxSizeMb: 10, maxSizeBytes: 10 * 1024 * 1024, formats: ['image/jpeg', 'image/png'] },
+          '両方': { maxCount: 10, maxSizeMb: 8, maxSizeBytes: 8 * 1024 * 1024, formats: ['image/jpeg', 'image/png'] }
+        }
+      };
+
+      // =========================================================================
+      // 2. 工芸品模擬データベース（日英18項目・折りたたみ＋種類様式タブ対応）
+      // =========================================================================
+      const CRAFTS_DB = {
+        '美濃焼': {
+          id: 'mino',
+          name: '美濃焼',
+          enName: 'Mino Ware (Mino-yaki)',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrAf0eh6CHgKDOmyTj_KgnHgCzxnhwZ_MQi100jCSrAtnImIvgk9smugGq2wsSvafa1WgIWypvYIkY-jPupmM7oz5JnjNIjTZ4B2_vhdWZHak0BA_pleK1H-X78fegA2cDwl4xIIwHZ6lERflD5N4L-au_3nothAFmy9PAbsLGN8Tx__pbT8vQwyrnwjo9krbv8DSErkqZib8UeBo1Lt7ToqlkEbsmg7Zkn-t3tkYFgvanzaUR6LQaP7mUX2uQ',
+          shortDesc: '志野・織部・黄瀬戸など多彩な釉薬と自由な造形が魅力の焼き物（サンプル概要）',
+          meta: {
+            sourceName: 'サンプル仮データ（公式資料未検証）',
+            sourceRef: '伝統的工芸品関連資料（仮）',
+            sourceUrl: '未設定（正式出典URL確認中）',
+            verifiedDate: '未確認（プロトタイプ用仮データ）',
+            imageLicense: '代表的な画像は工房・担当者側で登録予定（システム側からは提示しない）'
+          },
+          sections: [
+            {
+              title: '1. 基本情報・概要（項目1〜4）',
+              items: [
+                { label: '1. 工芸品の名称 / Craft Name', ja: '美濃焼（ユーザー登録・選択中の工芸品を表示）', en: 'Mino Ware (Displays the craft selected at registration)' },
+                { label: '2. 都道府県・産地 / Prefecture & Origin', ja: '岐阜県（東濃地方：多治見市・土岐市・瑞浪市・可児市周辺）', en: 'Gifu Prefecture (Tono region: Tajimi, Toki, Mizunami, Kani)' },
+                { label: '3. 工芸品の概要 / Overview', ja: '特定の様式に固定されず、時代や用途に応じて多彩な釉薬・造形を生み出してきた陶磁器です（サンプル概要）。', en: 'Ceramics known for versatile forms and diverse glazes adapted across eras and uses (Sample).' },
+                { label: '4. 代表的な画像 / Representative Image', type: 'image_slot', ja: '代表的な画像は工房・担当者側で登録予定（システム側からは提示しません）', en: 'Representative image to be provided by the workshop (not supplied by the system)' }
+              ]
+            },
+            {
+              title: '2. 歴史・特徴・種類・技法（項目5〜10）',
+              items: [
+                { label: '5. 歴史 / History', ja: '奈良・平安期の須恵器や山茶碗に始まり、安土桃山時代に茶の湯文化とともに志野・織部などが花開いたとされています（サンプル要約）。', en: 'Rooted in ancient Sueki ware, flourishing during the Azuchi-Momoyama period alongside tea ceremony culture (Sample).' },
+                { label: '6. 特徴 / Characteristics', ja: '自由闊達な造形美と、釉薬の表情・土味を活かした温かみのある風合い。', en: 'Expressive forms and warm textures highlighting glazes and natural clay.' },
+                {
+                  label: '7. 種類・様式（タブ選択） / Types & Styles',
+                  type: 'tabs',
+                  tabs: [
+                    { tabJa: '志野', tabEn: 'Shino', descJa: '乳白色の厚い長石釉と、釉下に浮かぶ緋色・鉄絵の柔らかな風合いが特徴の様式です（サンプル）。', descEn: 'Characterized by thick milky feldspar glaze with warm iron-red undertones (Sample).' },
+                    { tabJa: '織部', tabEn: 'Oribe', descJa: '深い緑色の銅緑釉と大胆な歪み・幾何学模様など、斬新な造形が特徴の様式です（サンプル）。', descEn: 'Known for vibrant copper-green glaze and bold, asymmetrical forms (Sample).' },
+                    { tabJa: '黄瀬戸', tabEn: 'Kiseto', descJa: '穏やかな黄色の釉調に、胆礬（たんぱん）の緑や線彫りが映える端正な様式です（サンプル）。', descEn: 'Warm yellow glaze accented with green copper spots and incised motifs (Sample).' },
+                    { tabJa: '瀬戸黒', tabEn: 'Setoguro', descJa: '窯から引き出して急冷することで生まれる艶やかな漆黒の肌合いが特徴です（サンプル）。', descEn: 'Lustrous jet-black surface achieved by rapid cooling straight from the kiln (Sample).' }
+                  ]
+                },
+                { label: '8. 原材料 / Raw Materials', ja: '陶土（蛙目粘土・木節粘土など）、長石、木灰など（作品により異なる）', en: 'Potter’s clay, feldspar, wood ash, etc. (varies by piece)' },
+                { label: '9. 伝統技法・製造方法 / Traditional Techniques & Production', ja: '成形（ろくろ・型打ち・たたら）、素焼き、施釉、本焼成（ガス窯・電気窯・登り窯など）', en: 'Throwing/molding, bisque firing, glazing, and final kiln firing' },
+                { label: '10. 釉薬・絵付け・装飾 / Glazes, Painting & Decoration', ja: '長石釉、銅緑釉、鉄釉、灰釉、鉄絵や印花などの装飾（サンプル）', en: 'Feldspar, copper-green, iron, and ash glazes with iron brushwork (Sample)' }
+              ]
+            },
+            {
+              title: '3. 商品・楽しみ方・手入れ・背景（項目11〜15）',
+              items: [
+                { label: '11. 代表的な商品 / Representative Products', ja: '抹茶碗、日常使いの食器（飯碗・皿・小鉢）、酒器、花器など', en: 'Matcha bowls, everyday tableware, sake vessels, vases' },
+                { label: '12. 使い方・楽しみ方 / How to Use & Enjoy', ja: '料理や季節に合わせて器を選び、釉薬の景色や手触りの変化を楽しみながら使えます（サンプル）。', en: 'Pair with seasonal dishes and enjoy the evolving glaze scenery and tactile feel (Sample).' },
+                { label: '13. 取り扱い・手入れ方法 / Handling & Care', ja: '使用後は早めに洗浄し、十分に乾燥させて保管してください。電子レンジ・食洗機の可否は個別の作品案内をご確認ください。', en: 'Wash gently after use and dry thoroughly. Check workshop guidance for microwave/dishwasher use.' },
+                { label: '14. 文化的背景 / Cultural Background', ja: '茶の湯の精神性から現代の食卓まで、日本の暮らしに寄り添い発展してきた窯業文化（サンプル）。', en: 'Kiln heritage evolving from tea ceremony culture to modern Japanese dining (Sample).' },
+                { label: '15. 認定・指定情報 / Certification & Designation', ja: '経済産業大臣指定 伝統的工芸品（1978年指定・サンプル記載）', en: 'Designated Traditional Craft by METI (Sample)' }
+              ]
+            },
+            {
+              title: '4. 用語・発信・出典（項目16〜18）',
+              items: [
+                { label: '16. 専門用語・用語解説 / Glossary', ja: '貫入（釉薬表面の細かなひび模様）／ 窯変（焼成中の炎や灰による予期せぬ色合いの変化）', en: 'Kannyu (fine glaze crackle) / Yohen (natural color shifts from kiln flame and ash)' },
+                { label: '17. 発信キーワード（任意） / Sharing Keywords (Optional)', ja: '#美濃焼 #岐阜の焼き物 #志野 #織部 #器のある暮らし（任意・編集可）', en: '#MinoWare #JapaneseCeramics #Shino #Oribe #HandcraftedTableware' },
+                { label: '18. 公式サイト・出典 / Official Website & Sources', ja: '未設定（正式出典URL・団体公式情報を確認後に登録予定）', en: 'Not set (Official source URLs to be added after verification)' }
+              ]
+            }
+          ]
+        },
+        '九谷焼': {
+          id: 'kutani',
+          name: '九谷焼',
+          enName: 'Kutani Ware (Kutani-yaki)',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrApRRgGeqYpFwO7EKEfnWGsoUG6EZG0v7ZmvRjUcxHRry0nbNH4blVZ9OaGj1OK4qU75xnMVzQrOqg3ZCVHYG1Hik-N9FN4r3NUTiPFTRkVQlLrGCnSCFggWrbrwWdfBg65TY415NZuEilAApIp3mxgGH6j4kTyEplewj5HUZ2QoZBuRiGkkjYSCjdM93TwH1HYqlIiCxWNRvIsHiKP6ldaHSTOJQKRAbSL-vw6yRN1Cavdp3j1xEW1LA',
+          shortDesc: '色鮮やかな上絵付けで知られる磁器（サンプル概要）',
+          meta: {
+            sourceName: 'サンプル仮データ（公式資料未検証）',
+            sourceRef: '伝統的工芸品関連資料（仮）',
+            sourceUrl: '未設定（正式出典URL確認中）',
+            verifiedDate: '未確認（プロトタイプ用仮データ）',
+            imageLicense: '代表的な画像は工房・担当者側で登録予定（システム側からは提示しない）'
+          },
+          sections: [
+            {
+              title: '1. 基本情報・概要（項目1〜4）',
+              items: [
+                { label: '1. 工芸品の名称 / Craft Name', ja: '九谷焼（ユーザー登録・選択中の工芸品を表示）', en: 'Kutani Ware (Displays the craft selected at registration)' },
+                { label: '2. 都道府県・産地 / Prefecture & Origin', ja: '石川県（南加賀地方：金沢市・小松市・加賀市・能美市周辺）', en: 'Ishikawa Prefecture (Southern Kaga: Kanazawa, Komatsu, Kaga, Nomi)' },
+                { label: '3. 工芸品の概要 / Overview', ja: '「九谷五彩」と呼ばれる艶やかな和絵具を用いた、絵画的で力強い上絵付けを特徴とする色絵磁器です（サンプル概要）。', en: 'Overglaze-enameled porcelain celebrated for vivid, painterly decoration in the five Kutani colors (Sample).' },
+                { label: '4. 代表的な画像 / Representative Image', type: 'image_slot', ja: '代表的な画像は工房・担当者側で登録予定（システム側からは提示しません）', en: 'Representative image to be provided by the workshop (not supplied by the system)' }
+              ]
+            },
+            {
+              title: '2. 歴史・特徴・種類・技法（項目5〜10）',
+              items: [
+                { label: '5. 歴史 / History', ja: '江戸時代初期の九谷村での開窯（古九谷）を起点とし、再興九谷を経て多様な画風が受け継がれています（サンプル要約）。', en: 'Originated in the early Edo period (Ko-Kutani) and revived through diverse decorative styles (Sample).' },
+                { label: '6. 特徴 / Characteristics', ja: '白く滑らかな磁器肌に施された、立体感と透明感のある上絵付け。', en: 'Lustrous, slightly raised overglaze enamels over smooth white porcelain.' },
+                {
+                  label: '7. 種類・様式（タブ選択） / Types & Styles',
+                  type: 'tabs',
+                  tabs: [
+                    { tabJa: '古九谷風', tabEn: 'Ko-Kutani', descJa: '青・黄・緑・紫・紺青の五彩を大胆に配した、豪放で力強い構図が特徴の様式です（サンプル）。', descEn: 'Bold compositions using the five traditional Kutani colors (Sample).' },
+                    { tabJa: '木米風', tabEn: 'Mokubei', descJa: '全面に赤地を施し、中国風の人物などを鮮やかに描いた温かみのある様式です（サンプル）。', descEn: 'Red-ground decoration featuring classical figures in warm tones (Sample).' },
+                    { tabJa: '吉田屋風', tabEn: 'Yoshidaya', descJa: '赤を使わず青（緑）・黄・紫・紺青で器面を塗り埋める、重厚で華やかな様式です（サンプル）。', descEn: 'Richly filled surfaces in green, yellow, purple, and deep blue without red (Sample).' }
+                  ]
+                },
+                { label: '8. 原材料 / Raw Materials', ja: '磁器土（花坂陶石など）、和絵具、金銀箔・金彩など（作品により異なる）', en: 'Porcelain stone (Hanasaka stone), Japanese overglaze pigments, gold/silver accents' },
+                { label: '9. 伝統技法・製造方法 / Traditional Techniques & Production', ja: '素地成形、素焼き、下絵・本焼成、上絵付け、上絵窯での再焼成', en: 'Porcelain forming, bisque, glazing & main firing, overglaze painting, and enamel firing' },
+                { label: '10. 釉薬・絵付け・装飾 / Glazes, Painting & Decoration', ja: '九谷五彩（赤・黄・緑・紫・紺青）、赤絵細描、金襴手、青粒などの伝統装飾（サンプル）', en: 'Kutani Gosai five colors, fine red brushwork, gold brocade (Kinrande), and Aochibu dots (Sample)' }
+              ]
+            },
+            {
+              title: '3. 商品・楽しみ方・手入れ・背景（項目11〜15）',
+              items: [
+                { label: '11. 代表的な商品 / Representative Products', ja: '飾り皿、取り皿・飯碗などの食器、酒器、花器、香炉、置物など', en: 'Decorative plates, tableware, sake vessels, vases, incense burners' },
+                { label: '12. 使い方・楽しみ方 / How to Use & Enjoy', ja: 'ハレの日の食卓を彩る器として、またインテリアの鑑賞品としても楽しめます（サンプル）。', en: 'Elevates festive dining tables and serves as refined interior art (Sample).' },
+                { label: '13. 取り扱い・手入れ方法 / Handling & Care', ja: '上絵具や金彩・銀彩の保護のため、柔らかいスポンジで手洗いをおすすめします。電子レンジの使用可否は作品ごとにご確認ください。', en: 'Hand-wash gently with a soft sponge to protect overglaze and gold/silver accents.' },
+                { label: '14. 文化的背景 / Cultural Background', ja: '加賀百万石の美意識と職人技に支えられ、国内外で高く評価されてきた色絵磁器文化（サンプル）。', en: 'Porcelain tradition nurtured by Kaga domain aesthetics and master artisans (Sample).' },
+                { label: '15. 認定・指定情報 / Certification & Designation', ja: '経済産業大臣指定 伝統的工芸品（1975年指定・サンプル記載）', en: 'Designated Traditional Craft by METI (Sample)' }
+              ]
+            },
+            {
+              title: '4. 用語・発信・出典（項目16〜18）',
+              items: [
+                { label: '16. 専門用語・用語解説 / Glossary', ja: '九谷五彩（赤・黄・緑・紫・紺青の5色）／ 上絵付け（本焼成後の釉薬の上に絵を描き再び焼く技法）', en: 'Kutani Gosai (five enamel colors) / Uwazuke (overglaze painting fired at lower temperature)' },
+                { label: '17. 発信キーワード（任意） / Sharing Keywords (Optional)', ja: '#九谷焼 #石川の手仕事 #九谷五彩 #色絵磁器 #伝統工芸（任意・編集可）', en: '#KutaniWare #IshikawaCraft #JapanesePorcelain #OverglazeEnamel' },
+                { label: '18. 公式サイト・出典 / Official Website & Sources', ja: '未設定（正式出典URL・団体公式情報を確認後に登録予定）', en: 'Not set (Official source URLs to be added after verification)' }
+              ]
+            }
+          ]
+        },
+        '常滑焼': {
+          id: 'tokoname',
+          name: '常滑焼',
+          enName: 'Tokoname Ware (Tokoname-yaki)',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrB-APBtctYwuvUyZCvwNXjlToVVy0mK6VaJNtUOrsIPK3czOLyyJGl43n5rdMXC4DMZ7xMd3_2oozvcMyq45_sXIinbS0MOMejx7-tsaF8O_qcU-RBs1kcB5RpQMY4iP0aOL7B9qbGqSiptOr-XTVBzUAX4rpNi1aVGOhfjuKHH_2ihcVUDM_nMtUswrRe4DjRdnZnXty9ON30mOhdKvuSBi-FQ35siP2XGwlb5G93_OwgKWYdwyFCLptg',
+          shortDesc: '朱泥の急須や茶器で親しまれる焼き物（サンプル概要）',
+          meta: {
+            sourceName: 'サンプル仮データ（公式資料未検証）',
+            sourceRef: '伝統的工芸品関連資料（仮）',
+            sourceUrl: '未設定（正式出典URL確認中）',
+            verifiedDate: '未確認（プロトタイプ用仮データ）',
+            imageLicense: '代表的な画像は工房・担当者側で登録予定（システム側からは提示しない）'
+          },
+          sections: [
+            {
+              title: '1. 基本情報・概要（項目1〜4）',
+              items: [
+                { label: '1. 工芸品の名称 / Craft Name', ja: '常滑焼（ユーザー登録・選択中の工芸品を表示）', en: 'Tokoname Ware (Displays the craft selected at registration)' },
+                { label: '2. 都道府県・産地 / Prefecture & Origin', ja: '愛知県（知多半島・常滑市周辺）', en: 'Aichi Prefecture (Chita Peninsula / Tokoname City)' },
+                { label: '3. 工芸品の概要 / Overview', ja: '日本六古窯の一つに数えられ、鉄分を多く含む朱泥（しゅでい）の急須や無釉焼締めの器で知られる焼き物です（サンプル概要）。', en: 'One of Japan’s Six Ancient Kilns, renowned for iron-rich Shudei red clay teapots and unglazed stoneware (Sample).' },
+                { label: '4. 代表的な画像 / Representative Image', type: 'image_slot', ja: '代表的な画像は工房・担当者側で登録予定（システム側からは提示しません）', en: 'Representative image to be provided by the workshop (not supplied by the system)' }
+              ]
+            },
+            {
+              title: '2. 歴史・特徴・種類・技法（項目5〜10）',
+              items: [
+                { label: '5. 歴史 / History', ja: '平安時代末期から甕や壺などの日用雑器を焼き続け、幕末以降は朱泥急須の産地としても発展しました（サンプル要約）。', en: 'Produced everyday jars since the late Heian period and evolved into a premier Shudei teapot center (Sample).' },
+                { label: '6. 特徴 / Characteristics', ja: '鉄分を含む粘土の特性により、お茶の渋みをまろやかにするとされる無釉・焼締めの風合い。', en: 'Iron-rich unglazed clay prized for mellowing tea astringency and developing luster with use.' },
+                {
+                  label: '7. 種類・様式（タブ選択） / Types & Styles',
+                  type: 'tabs',
+                  tabs: [
+                    { tabJa: '朱泥', tabEn: 'Shudei', descJa: '酸化鉄を多く含む粘土を酸化焼成した、鮮やかな朱色と滑らかな手触りが特徴の急須など（サンプル）。', descEn: 'Red clay ware fired in oxidation for a smooth, vibrant vermilion finish (Sample).' },
+                    { tabJa: '烏泥・黒泥', tabEn: 'Udei / Kokudei', descJa: '還元焼成や炭化焼成によって生まれる落ち着いた黒・灰色の表情が特徴です（サンプル）。', descEn: 'Deep charcoal and black tones created through reduction or carbonized firing (Sample).' },
+                    { tabJa: '自然釉・焼締め', tabEn: 'Natural Ash / Yakishime', descJa: '釉薬をかけずに高温で焼き締め、薪の灰が溶けて景色となる力強い表現です（サンプル）。', descEn: 'High-fired unglazed stoneware with natural wood-ash glaze accents (Sample).' }
+                  ]
+                },
+                { label: '8. 原材料 / Raw Materials', ja: '朱泥粘土、山土（木節・蛙目粘土など）（作品により異なる）', en: 'Shudei iron-rich clay, local stoneware clays (varies by piece)' },
+                { label: '9. 伝統技法・製造方法 / Traditional Techniques & Production', ja: 'ろくろ挽き（急須の胴・蓋・注ぎ口・取っ手の別成形と接合）、削り、焼締め焼成', en: 'Wheel-throwing (separate parts joined for teapots), trimming, and stoneware firing' },
+                { label: '10. 釉薬・絵付け・装飾 / Glazes, Painting & Decoration', ja: '無釉焼締め、自然釉、藻掛け（海藻を巻いて模様を出す技法）、印花・彫り装飾（サンプル）', en: 'Unglazed stoneware, natural ash glaze, Mogake seaweed markings, carved motifs (Sample)' }
+              ]
+            },
+            {
+              title: '3. 商品・楽しみ方・手入れ・背景（項目11〜15）',
+              items: [
+                { label: '11. 代表的な商品 / Representative Products', ja: '急須、湯呑み、茶器一式、花器、焼酎サーバー、甕・植木鉢など', en: 'Kyusu teapots, teacups, tea sets, vases, jars' },
+                { label: '12. 使い方・楽しみ方 / How to Use & Enjoy', ja: '使い込むほどに土肌に自然な艶が増す「育てる器」として、日々の日本茶の時間を楽しめます（サンプル）。', en: 'Enjoy daily tea rituals while the unglazed clay develops a rich patina over time (Sample).' },
+                { label: '13. 取り扱い・手入れ方法 / Handling & Care', ja: '急須などは洗剤を使わず水またはぬるま湯で洗い、よく乾かしてください。茶渋が気になる場合のケアは工房の案内をご確認ください。', en: 'Rinse teapots with water without detergent and air dry thoroughly.' },
+                { label: '14. 文化的背景 / Cultural Background', ja: '海運の利を活かして全国へ器を送り出してきた歴史と、日本茶文化を支える茶器づくりの技（サンプル）。', en: 'Maritime kiln heritage supporting Japanese tea culture across generations (Sample).' },
+                { label: '15. 認定・指定情報 / Certification & Designation', ja: '経済産業大臣指定 伝統的工芸品（1976年指定・サンプル記載）', en: 'Designated Traditional Craft by METI (Sample)' }
+              ]
+            },
+            {
+              title: '4. 用語・発信・出典（項目16〜18）',
+              items: [
+                { label: '16. 専門用語・用語解説 / Glossary', ja: '朱泥（鉄分を多く含み赤く焼き上がる粘土）／ 焼締め（釉薬をかけず高温で焼き固める技法）', en: 'Shudei (iron-rich red clay) / Yakishime (high-fired unglazed stoneware)' },
+                { label: '17. 発信キーワード（任意） / Sharing Keywords (Optional)', ja: '#常滑焼 #朱泥急須 #日本六古窯 #日本茶の時間 #愛知の伝統工芸（任意・編集可）', en: '#TokonameWare #Kyusu #JapaneseTea #SixAncientKilns #Shudei' },
+                { label: '18. 公式サイト・出典 / Official Website & Sources', ja: '未設定（正式出典URL・団体公式情報を確認後に登録予定）', en: 'Not set (Official source URLs to be added after verification)' }
+              ]
+            }
+          ]
+        }
+      };
+
+      const SAMPLE_PHOTOS = [
+        { name: 'sample_chawan_01.jpg', sizeBytes: 2516582, type: 'image/jpeg', src: 'https://lh3.googleusercontent.com/aida/ALJJyrCOB2iC1fg7BIdiR1T36SI8WpdyW6cHyPznpP0XG9aeYbsbeFnFV-Q6XQtAMMv6M9aG6ERq0IBfbH7Wv1hEYOj45ZF0TaFmb_7_3DyBFVTIvtLVlCF4-V-tRk1Q0TGsGGnCGBKDmGb80M34AwzZl_8-GRatKhoXFrdRpDWJWJ17XfmrcqFUV03F0gAIwXCBltjO8X781zsvJ3RP6wSrimJAxYEctclVp_7kgt3EXAXzFwbL9YQVv-__cGcP' },
+        { name: 'sample_plate_02.jpg', sizeBytes: 3250585, type: 'image/jpeg', src: 'https://lh3.googleusercontent.com/aida/ALJJyrCDz9yaaBzmh3sWtoqOA1eA042Cz-G0KaG6rY3bDAZTdPHMBEXu0pebD2XwSFAz8UHp7OuuYMb1yQDfR_uqWeoApGrunC3huW3zkmKg-z-LXSK02eRjhSPYhqI-DPdmVMK2e0RO5f7S73omIod7qy6cTjRTFA82u9NENDuu1iCUXxcGqDTaHOikQVDFKYqmYvyUFx5Ti3w-kpHIHwi8h8HHSpzcpN_yuCMap6bYpcvoBfJKFWT9dG4usL8wPw' },
+        { name: 'sample_vase_03.jpg', sizeBytes: 2936012, type: 'image/jpeg', src: 'https://lh3.googleusercontent.com/aida/ALJJyrAf0eh6CHgKDOmyTj_KgnHgCzxnhwZ_MQi100jCSrAtnImIvgk9smugGq2wsSvafa1WgIWypvYIkY-jPupmM7oz5JnjNIjTZ4B2_vhdWZHak0BA_pleK1H-X78fegA2cDwl4xIIwHZ6lERflD5N4L-au_3nothAFmy9PAbsLGN8Tx__pbT8vQwyrnwjo9krbv8DSErkqZib8UeBo1Lt7ToqlkEbsmg7Zkn-t3tkYFgvanzaUR6LQaP7mUX2uQ' }
+      ];
+
+      // =========================================================================
+      // 3. 共通ユーティリティ
+      // =========================================================================
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatMb(bytes) {
+        return (Number(bytes || 0) / (1024 * 1024)).toFixed(2);
+      }
+
+      const IMG_FALLBACK_ATTR = `onerror="this.onerror=null;this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22 viewBox=%220 0 160 160%22><rect width=%22160%22 height=%22160%22 fill=%22%23F7F6F2%22/><text x=%2280%22 y=%2284%22 text-anchor=%22middle%22 fill=%22%235C6470%22 font-size=%2212%22>No Image</text></svg>';"`;
+
+      function statusLabel(code) {
+        if (code === 'CONFIRMED' || code === '確認済み') return '確認済み';
+        if (code === 'REVIEW_REQUIRED' || code === '確認待ち') return '確認待ち';
+        return '下書き';
+      }
+
+      function statusCodeFrom(val) {
+        if (val === 'CONFIRMED' || val === '確認済み') return 'CONFIRMED';
+        if (val === 'REVIEW_REQUIRED' || val === '確認待ち') return 'REVIEW_REQUIRED';
+        return 'DRAFT';
+      }
+
+      function statusTone(code) {
+        const c = statusCodeFrom(code);
+        if (c === 'CONFIRMED') return 'success';
+        if (c === 'REVIEW_REQUIRED') return 'warning';
+        return 'neutral';
+      }
+
+      function formatNow() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function potterySvg(size) {
+        return `<svg width="${size}" height="${size}" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M14 11C14 9.89543 14.8954 9 16 9H28C29.1046 9 30 9.89543 30 11V13.2C30 14.4 30.6 15.5 31.6 16.2C34.3 18.1 36 21.3 36 25C36 31.2 31.5 35.5 26 36.5H18C12.5 35.5 8 31.2 8 25C8 21.3 9.7 18.1 12.4 16.2C13.4 15.5 14 14.4 14 13.2V11Z" stroke="#233C59" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M15 12.5H29" stroke="#B89B65" stroke-width="2.5" stroke-linecap="round"/>
+          <path d="M13.5 24.5C16.2 25.5 19 26 22 26C25 26 27.8 25.5 30.5 24.5" stroke="#B89B65" stroke-width="2" stroke-linecap="round"/>
+          <path d="M17.5 36.5H26.5" stroke="#233C59" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+      }
+
+      function createEmptyDraft() {
+        return {
+          editingHistoryId: null,
+          stage: 'preGen', // 'preGen' | 'postGen'
+          statusCode: 'DRAFT', // 'DRAFT' | 'REVIEW_REQUIRED' | 'CONFIRMED'
+          sns: 'Instagram',
+          photos: [],
+          summary: '',
+          consents: [false, false, false, false],
+          recognitionByPhotoId: {},
+          activeRecognitionPhotoIndex: 0,
+          activeSnsTab: 'Instagram',
+          langMode: 'ja', // 'ja' | 'en' | 'both'
+          tagAddLang: 'ja', // 'ja' | 'en'
+          posts: {
+            Instagram: { jaText: '', enText: '', jaHashtags: [], enHashtags: [], needsRetranslate: false, confirmed: false },
+            Facebook: { jaText: '', enText: '', jaHashtags: [], enHashtags: [], needsRetranslate: false, confirmed: false }
+          },
+          finalChecks: [false, false, false, false]
+        };
+      }
+
+      // =========================================================================
+      // 4. 模擬APIサービス層（実装時は FastAPI REST API へ差し替え）
+      // =========================================================================
+      const ApiService = {
+        login(username, password) {
+          const acc = state.accounts[username];
+          if (!acc || acc.password !== password) {
+            return { ok: false, error: 'ユーザー名またはパスワードが正しくありません。' };
+          }
+          return { ok: true, account: acc };
+        },
+        register(username, password, selectedCraft) {
+          if (state.accounts[username]) {
+            return { ok: false, error: 'このユーザー名はすでに登録されています。' };
+          }
+          state.accounts[username] = {
+            username,
+            displayName: username,
+            password,
+            selectedCraft: selectedCraft || null,
+            firstLoginPending: !selectedCraft,
+            history: []
+          };
+          return { ok: true };
+        },
+        recognizeSinglePhoto(photo, craftName) {
+          if (state.devFlags.failRecognition) {
+            return { ok: false, error: '模擬エラー：画像認識処理に失敗しました。' };
+          }
+          const samples = [
+            { type: '茶碗', color: '淡い乳白色と温かな赤み', shape: '丸みのある筒形', pattern: '自然な釉薬の濃淡', texture: '柔らかな光沢' },
+            { type: '角皿', color: '深い緑色と生成り色', shape: '緩やかな四角形', pattern: '釉薬の掛け分け', texture: 'つやのある表面' },
+            { type: '花器', color: '落ち着いた茶褐色', shape: '細口の小壺形', pattern: '無地に近い素朴な表情', texture: 'ややざらつきのある質感' }
+          ];
+          const pick = samples[Math.floor(Math.random() * samples.length)];
+          const fields = {};
+          Object.keys(pick).forEach(k => {
+            fields[k] = { aiValue: pick[k], userValue: pick[k], isEdited: false };
+          });
+          return { ok: true, fields };
+        },
+        generateJapanesePost(sns, craftName, draft) {
+          if (state.devFlags.failTextGen) {
+            return { ok: false, error: '模擬エラー：投稿文の生成に失敗しました。' };
+          }
+          const craft = CRAFTS_DB[craftName];
+          const validRecs = draft.photos
+            .map((p, idx) => ({ idx: idx + 1, entry: draft.recognitionByPhotoId[p.id] }))
+            .filter(item => item.entry && item.entry.status === 'done' && item.entry.fields);
+
+          const vessels = Array.from(new Set(validRecs.map(r => r.entry.fields.type.userValue).filter(Boolean)));
+          const colors = Array.from(new Set(validRecs.map(r => r.entry.fields.color.userValue).filter(Boolean)));
+          const shapes = Array.from(new Set(validRecs.map(r => r.entry.fields.shape.userValue).filter(Boolean)));
+          const patterns = Array.from(new Set(validRecs.map(r => r.entry.fields.pattern.userValue).filter(Boolean)));
+          const textures = Array.from(new Set(validRecs.map(r => r.entry.fields.texture.userValue).filter(Boolean)));
+
+          const vesselText = vessels.length ? vessels.join('・') : '作品';
+          const colorText = colors.length ? colors.join('、') : '落ち着いた色合い';
+          const detailParts = [];
+          if (shapes.length) detailParts.push(`${shapes.join('・')}の造形`);
+          if (patterns.length) detailParts.push(`${patterns.join('・')}の表情`);
+          if (textures.length) detailParts.push(`${textures.join('・')}`);
+          const detailLine = detailParts.length ? detailParts.join('と') + 'が感じられます。' : '';
+          const multiPhotoNote = validRecs.length > 1 ? `（${validRecs.length}枚の写真から確認した特徴をもとに作成）` : '';
+          const summaryLine = draft.summary.trim() ? `\n\n${draft.summary.trim()}` : '';
+          const craftNote = craft ? `\n※${craft.name}の参照情報をもとに表現しています。` : '';
+
+          const jaText = sns === 'Facebook'
+            ? `${craftName}の${vesselText}をご紹介します。${multiPhotoNote}\n${colorText}の色合いに、${detailLine}${summaryLine}${craftNote}\n日々の暮らしの中で、手元の時間をお楽しみいただければ幸いです。`
+            : `${craftName}の${vesselText}。${multiPhotoNote}\n${colorText}と${detailLine}${summaryLine}`;
+
+          const tagCandidates = [`#${craftName}`, ...vessels.map(v => `#${v.replace(/\s+/g, '')}`), '#伝統工芸', '#器のある暮らし'];
+          const jaHashtags = Array.from(new Set(tagCandidates)).slice(0, 8);
+          return { ok: true, jaText, jaHashtags };
+        },
+        generateEnglishPost(sns, craftName, jaText) {
+          if (state.devFlags.failEnGen) {
+            return { ok: false, error: '模擬エラー：英語投稿文の生成に失敗しました。日本語の文章は保持されています。' };
+          }
+          const craftEn = CRAFTS_DB[craftName] ? CRAFTS_DB[craftName].enName : 'Traditional Craft';
+          const trimmedJa = (jaText || '').trim();
+          const jaPreview = trimmedJa.split(/\n+/).map(l => l.trim()).filter(Boolean).slice(0, 3).join(' / ');
+          const enText = sns === 'Facebook'
+            ? `[Mock English Translation based on current Japanese text]\nCraft: ${craftEn}\nContent summary: ${jaPreview || '(No Japanese text entered)'}\n\n(※現在の日本語本文をもとに生成した仮の模擬英語出力です。公開前に表現をご確認ください。)`
+            : `[Mock English Translation based on current Japanese text]\n${craftEn} — ${jaPreview || '(No Japanese text entered)'}\n\n(※現在の日本語本文をもとにした仮の模擬出力です)`;
+          const enHashtags = ['#JapaneseCraft', `#${(craftEn.split(' ')[0] || 'Craft')}`, '#TraditionalCraft'];
+          return { ok: true, enText, enHashtags };
+        }
+      };
+
+      // =========================================================================
+      // 5. アプリケーション状態（ユーザーごとにデータ完全分離）
+      // =========================================================================
+      const state = {
+        screen: 'login',
+        currentUsername: null,
+        devMode: false,
+        accounts: {
+          'mino_kobo': {
+            username: 'mino_kobo',
+            displayName: '美濃窯元 田中',
+            password: 'demo1234',
+            selectedCraft: '美濃焼',
+            firstLoginPending: false,
+            history: [
+              {
+                id: 'h_mino_1',
+                userId: 'mino_kobo',
+                craft: '美濃焼',
+                sns: 'Instagram',
+                stage: 'postGen',
+                statusCode: 'CONFIRMED',
+                status: '確認済み',
+                selfPosted: true,
+                createdAt: '2026/12/06 10:15',
+                updatedAt: '2026/12/06 11:00',
+                photos: [{ id: 'hp1', name: 'sample_plate_02.jpg', sizeBytes: 3250585, type: 'image/jpeg', src: 'https://lh3.googleusercontent.com/aida/ALJJyrCDz9yaaBzmh3sWtoqOA1eA042Cz-G0KaG6rY3bDAZTdPHMBEXu0pebD2XwSFAz8UHp7OuuYMb1yQDfR_uqWeoApGrunC3huW3zkmKg-z-LXSK02eRjhSPYhqI-DPdmVMK2e0RO5f7S73omIod7qy6cTjRTFA82u9NENDuu1iCUXxcGqDTaHOikQVDFKYqmYvyUFx5Ti3w-kpHIHwi8h8HHSpzcpN_yuCMap6bYpcvoBfJKFWT9dG4usL8wPw' }],
+                summary: '緑釉の角皿です。',
+                consents: [true, true, true, true],
+                recognitionByPhotoId: {
+                  hp1: { status: 'done', fields: { type: { aiValue: '角皿', userValue: '角皿', isEdited: false }, color: { aiValue: '深い緑色', userValue: '深い緑色', isEdited: false }, shape: { aiValue: '四角形', userValue: '四角形', isEdited: false }, pattern: { aiValue: '掛け分け', userValue: '掛け分け', isEdited: false }, texture: { aiValue: '光沢', userValue: '光沢', isEdited: false } } }
+                },
+                langMode: 'ja',
+                posts: {
+                  Instagram: { jaText: '美濃焼の角皿です。深い緑色の釉薬が食卓を彩ります。', enText: '', jaHashtags: ['#美濃焼', '#角皿', '#伝統工芸'], enHashtags: [], needsRetranslate: false, confirmed: true },
+                  Facebook: { jaText: '', enText: '', jaHashtags: [], enHashtags: [], needsRetranslate: false, confirmed: false }
+                },
+                finalChecks: [true, true, true, true]
+              }
+            ]
+          },
+          'kutani_kobo': {
+            username: 'kutani_kobo',
+            displayName: '九谷工房 佐藤',
+            password: 'demo1234',
+            selectedCraft: '九谷焼',
+            firstLoginPending: false,
+            history: []
+          }
+        },
+        loginForm: { username: '', password: '', showPw: false, error: '' },
+        registerForm: { username: '', pw1: '', pw2: '', selectedCraft: null, showPw: false, error: '' },
+        photoError: '',
+        photoSavedMsg: '',
+        recJob: { running: false, currentIndex: 0, errorMsg: '', failedPhotoId: null },
+        genJob: { running: false, step: 0, errorMsg: '' },
+        editError: '',
+        draft: createEmptyDraft(),
+        selectedHistoryId: null,
+        historyFilter: { query: '', sns: 'all', status: 'all' },
+        craftInfoLang: 'ja',
+        craftInfoOpenSections: { 0: true, 1: false, 2: false, 3: false },
+        craftInfoStyleTab: 0,
+        devFlags: { failRecognition: false, failTextGen: false, failEnGen: false },
+        modal: null
+      };
+
+      function resetWorkingState() {
+        state.loginForm = { username: '', password: '', showPw: false, error: '' };
+        state.registerForm = { username: '', pw1: '', pw2: '', selectedCraft: null, showPw: false, error: '' };
+        state.photoError = '';
+        state.photoSavedMsg = '';
+        state.recJob = { running: false, currentIndex: 0, errorMsg: '', failedPhotoId: null };
+        state.genJob = { running: false, step: 0, errorMsg: '' };
+        state.editError = '';
+        state.draft = createEmptyDraft();
+        state.selectedHistoryId = null;
+        state.historyFilter = { query: '', sns: 'all', status: 'all' };
+        state.craftInfoStyleTab = 0;
+        state.modal = null;
+      }
+
+      function currentUser() {
+        return state.currentUsername ? state.accounts[state.currentUsername] : null;
+      }
+
+      function go(screenName) {
+        state.screen = screenName;
+        window.scrollTo(0, 0);
+        render();
+      }
+
+      // =========================================================================
+      // 6. React Native 移植想定の共通UIコンポーネント群
+      // =========================================================================
+      const UI = {
+        AppHeader({ title, leftBtn, rightBadge }) {
+          return `
+            <header class="w-full bg-surface-container border-b border-outline px-md py-sm flex items-center justify-between gap-sm">
+              ${leftBtn ? `<button id="${leftBtn.id}" type="button" class="min-h-[48px] px-sm rounded-sm text-primary flex items-center gap-xs cursor-pointer"><span class="material-symbols-outlined text-title-md">${leftBtn.icon || 'arrow_back'}</span><span class="font-label text-label-lg">${esc(leftBtn.label)}</span></button>` : '<div class="w-[48px]"></div>'}
+              <span class="font-title text-title-md text-on-surface truncate">${esc(title)}</span>
+              ${rightBadge ? `<span class="shrink-0 px-sm py-xs rounded-sm bg-primary-container text-on-primary-container font-label text-label-md">${esc(rightBadge)}</span>` : '<div class="w-[48px]"></div>'}
+            </header>
+          `;
+        },
+        StepIndicator({ step, total, label }) {
+          let bars = '';
+          for (let i = 1; i <= total; i++) {
+            bars += `<div class="flex-1 h-1.5 rounded-full ${i <= step ? 'bg-primary' : 'bg-outline'}"></div>`;
+          }
+          return `
+            <div class="w-full bg-surface-container border-b border-outline px-md py-sm flex flex-col gap-xs">
+              <span class="font-label text-label-md text-primary">ステップ ${step} / ${total}：${esc(label)}</span>
+              <div class="flex flex-row gap-xs w-full">${bars}</div>
+            </div>
+          `;
+        },
+        PrimaryButton({ id, label, icon, disabled }) {
+          return `
+            <button id="${id}" type="button" ${disabled ? 'disabled' : ''} class="w-full min-h-[52px] px-lg py-sm rounded flex flex-row items-center justify-center gap-sm font-label text-label-lg ${disabled ? 'bg-surface border border-outline text-on-surface-variant cursor-not-allowed' : 'bg-primary text-on-primary cursor-pointer'}">
+              ${icon ? `<span class="material-symbols-outlined text-title-md" aria-hidden="true">${icon}</span>` : ''}
+              <span>${esc(label)}</span>
+            </button>
+          `;
+        },
+        SecondaryButton({ id, label, icon, danger }) {
+          return `
+            <button id="${id}" type="button" class="w-full min-h-[48px] px-lg py-sm rounded flex flex-row items-center justify-center gap-sm font-label text-label-lg cursor-pointer ${danger ? 'bg-error-container text-error border border-error' : 'bg-surface-container text-primary border border-primary'}">
+              ${icon ? `<span class="material-symbols-outlined text-title-md" aria-hidden="true">${icon}</span>` : ''}
+              <span>${esc(label)}</span>
+            </button>
+          `;
+        },
+        ErrorMessage({ message }) {
+          if (!message) return '';
+          return `
+            <div role="alert" class="w-full p-md rounded-sm bg-error-container text-on-error-container border border-error flex flex-row items-center gap-sm">
+              <span class="material-symbols-outlined text-title-md text-error shrink-0" aria-hidden="true">error</span>
+              <span class="font-body text-body-md flex-1">${esc(message)}</span>
+            </div>
+          `;
+        },
+        StatusBadge({ label, tone, icon }) {
+          const map = {
+            success: 'bg-success-container text-on-success-container border border-success/30',
+            warning: 'bg-warning-container text-on-warning-container border border-warning/30',
+            primary: 'bg-primary-container text-on-primary-container',
+            neutral: 'bg-surface text-on-surface-variant border border-outline'
+          };
+          const defaultIcons = {
+            success: 'check_circle',
+            warning: 'schedule',
+            primary: 'verified',
+            neutral: 'edit_note'
+          };
+          const ic = icon !== undefined ? icon : defaultIcons[tone || 'neutral'];
+          return `<span class="inline-flex flex-row items-center gap-xs px-sm py-xs rounded-sm font-label text-label-md ${map[tone || 'neutral']}">${ic ? `<span class="material-symbols-outlined text-body-md" aria-hidden="true" ${tone === 'success' ? 'style="font-variation-settings: \'FILL\' 1;"' : ''}>${ic}</span>` : ''}<span>${esc(label)}</span></span>`;
+        },
+        LoadingIndicator({ title, subtitle }) {
+          return `
+            <div class="flex flex-col items-center text-center gap-sm">
+              <div class="w-12 h-12 rounded-full border-4 border-primary-container border-t-primary animate-spin" aria-label="読み込み中"></div>
+              <h2 class="font-headline text-headline-md text-on-surface">${esc(title)}</h2>
+              ${subtitle ? `<p class="font-body text-body-md text-on-surface-variant">${esc(subtitle)}</p>` : ''}
+            </div>
+          `;
+        }
+      };
+
+      function openModal(config) { state.modal = config; renderModal(); }
+      function closeModal() { state.modal = null; renderModal(); }
+      function renderModal() {
+        const mc = document.getElementById('modal-container');
+        if (!state.modal) { mc.innerHTML = ''; return; }
+        const m = state.modal;
+        const hasInput = typeof m.inputValue === 'string';
+        mc.innerHTML = `
+          <div class="fixed inset-0 z-30 bg-on-surface/50 flex items-center justify-center p-md">
+            <div class="w-full max-w-[360px] bg-surface-container border border-outline rounded-md p-lg flex flex-col gap-md">
+              <h2 class="font-headline text-headline-md text-on-surface">${esc(m.title)}</h2>
+              ${m.body ? `<p class="font-body text-body-md text-on-surface-variant">${esc(m.body)}</p>` : ''}
+              ${hasInput ? `<input id="modal-text-input" type="text" value="${esc(m.inputValue)}" placeholder="${esc(m.inputPlaceholder || '')}" class="w-full min-h-[48px] px-md rounded-sm bg-surface text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">` : ''}
+              <div class="flex flex-col gap-sm">
+                <button id="modal-confirm-btn" type="button" class="w-full min-h-[48px] rounded ${m.danger ? 'bg-error text-on-error' : 'bg-primary text-on-primary'} font-label text-label-lg cursor-pointer">${esc(m.confirmText)}</button>
+                <button id="modal-cancel-btn" type="button" class="w-full min-h-[48px] rounded bg-surface-container text-primary border border-outline font-label text-label-lg cursor-pointer">${esc(m.cancelText || 'キャンセル')}</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+          const val = hasInput ? document.getElementById('modal-text-input').value : undefined;
+          const cb = m.onConfirm;
+          closeModal();
+          if (cb) cb(val);
+        });
+        document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+      }
+
+      function renderBottomNav() {
+        const bnc = document.getElementById('bottom-nav-container');
+        if (!['home', 'history', 'settings'].includes(state.screen)) { bnc.innerHTML = ''; return; }
+        const items = [
+          { id: 'home', label: 'ホーム', icon: 'home' },
+          { id: 'photoInput', label: '投稿作成', icon: 'add_box' },
+          { id: 'history', label: '投稿履歴', icon: 'history' },
+          { id: 'settings', label: '設定', icon: 'settings' }
+        ];
+        bnc.innerHTML = `
+          <nav aria-label="メインナビゲーション" class="sticky bottom-0 w-full bg-surface-container border-t border-outline z-20">
+            <ul class="flex flex-row w-full">
+              ${items.map(it => {
+                const active = state.screen === it.id;
+                return `
+                  <li class="flex-1">
+                    <button type="button" data-nav="${it.id}" class="nav-tab-btn w-full min-h-[60px] py-xs px-xs flex flex-col items-center justify-center gap-xs cursor-pointer ${active ? 'bg-primary-container text-primary border-t-2 border-primary' : 'text-on-surface-variant'}">
+                      <span class="material-symbols-outlined text-headline-md" ${active ? 'style="font-variation-settings: \'FILL\' 1;"' : ''}>${it.icon}</span>
+                      <span class="font-label text-label-md whitespace-nowrap">${it.label}</span>
+                    </button>
+                  </li>
+                `;
+              }).join('')}
+            </ul>
+          </nav>
+        `;
+        document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const t = btn.dataset.nav;
+            if (t === 'photoInput') { state.draft = createEmptyDraft(); state.photoError = ''; state.photoSavedMsg = ''; }
+            go(t);
+          });
+        });
+      }
+
+      // =========================================================================
+      // 7. 各画面の描画
+      // =========================================================================
+      function render() {
+        const vc = document.getElementById('view-container');
+        switch (state.screen) {
+          case 'login': renderLogin(vc); break;
+          case 'register': renderRegister(vc); break;
+          case 'craftSelect': renderCraftSelect(vc); break;
+          case 'home': renderHome(vc); break;
+          case 'photoInput': renderPhotoInput(vc); break;
+          case 'imageRecognizing': renderImageRecognizing(vc); break;
+          case 'recognitionReview': renderRecognitionReview(vc); break;
+          case 'textGenerating': renderTextGenerating(vc); break;
+          case 'postEdit': renderPostEdit(vc); break;
+          case 'finalConfirm': renderFinalConfirm(vc); break;
+          case 'complete': renderComplete(vc); break;
+          case 'history': renderHistory(vc); break;
+          case 'historyDetail': renderHistoryDetail(vc); break;
+          case 'craftInfo': renderCraftInfo(vc); break;
+          case 'settings': renderSettings(vc); break;
+        }
+        renderBottomNav();
+      }
+
+      // --- 1. ログイン画面 ---
+      function renderLogin(vc) {
+        const lf = state.loginForm;
+        vc.innerHTML = `
+          <main class="flex-1 w-full px-md py-xl flex flex-col gap-lg">
+            <header class="flex flex-col items-center text-center gap-sm pt-sm">
+              <div class="w-[72px] h-[72px] rounded-md bg-surface-container border border-outline flex items-center justify-center" aria-hidden="true">${potterySvg(44)}</div>
+              <h1 class="font-display text-display-sm text-primary">匠つむぎ</h1>
+              <p class="font-body text-body-lg text-on-surface">伝統を、もっと身近に。</p>
+              <p class="font-body text-body-md text-on-surface-variant">作品の魅力を、AIで伝える。</p>
+            </header>
+
+            <article class="w-full bg-surface-container border border-outline rounded-md p-lg flex flex-col gap-md">
+              <h2 class="font-headline text-headline-lg text-on-surface">ログイン</h2>
+              ${UI.ErrorMessage({ message: lf.error })}
+              <form id="login-form" class="flex flex-col gap-md" novalidate>
+                <label class="flex flex-col gap-xs">
+                  <span class="font-label text-label-lg text-on-surface">ユーザー名</span>
+                  <input id="login-user" type="text" value="${esc(lf.username)}" placeholder="ユーザー名を入力" class="w-full min-h-[48px] px-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+                </label>
+                <div class="flex flex-col gap-xs">
+                  <label for="login-pw" class="font-label text-label-lg text-on-surface">パスワード</label>
+                  <div class="flex flex-row items-center gap-sm">
+                    <input id="login-pw" type="${lf.showPw ? 'text' : 'password'}" value="${esc(lf.password)}" placeholder="パスワードを入力" class="flex-1 min-w-0 min-h-[48px] px-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+                    <button id="toggle-login-pw" type="button" class="shrink-0 min-h-[48px] px-md rounded-sm bg-surface-container text-primary border border-outline flex items-center gap-xs cursor-pointer">
+                      <span class="material-symbols-outlined text-title-md">${lf.showPw ? 'visibility_off' : 'visibility'}</span>
+                      <span class="font-label text-label-lg">${lf.showPw ? '非表示' : '表示'}</span>
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" class="w-full min-h-[52px] rounded bg-primary text-on-primary font-label text-label-lg cursor-pointer">ログイン</button>
+              </form>
+            </article>
+
+            ${state.devMode ? `
+              <!-- 開発者・デモモード限定：デモ用アカウント案内 -->
+              <aside class="w-full bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+                <span class="font-label text-label-md text-on-surface-variant">デモ用アカウント案内（開発者・デモモード）</span>
+                <p class="font-body text-label-md text-on-surface">美濃焼：mino_kobo / demo1234<br>九谷焼：kutani_kobo / demo1234</p>
+                <button id="fill-demo-btn" type="button" class="w-full min-h-[48px] rounded-sm bg-surface text-primary border border-outline font-label text-label-md cursor-pointer">デモ用アカウントを入力欄にセット</button>
+              </aside>
+            ` : ''}
+
+            <footer class="flex flex-col items-center gap-sm pb-xl">
+              <p class="font-body text-body-md text-on-surface-variant">アカウントをお持ちでない方</p>
+              ${UI.SecondaryButton({ id: 'go-register-btn', label: '新規アカウント登録' })}
+              <button id="login-dev-toggle" type="button" class="min-h-[48px] px-md text-on-surface-variant font-body text-label-md underline cursor-pointer mt-sm">
+                開発者・デモモード：${state.devMode ? 'ON（通常表示に戻す）' : 'OFF'}
+              </button>
+            </footer>
+          </main>
+        `;
+        document.getElementById('login-user').addEventListener('input', e => { lf.username = e.target.value; });
+        document.getElementById('login-pw').addEventListener('input', e => { lf.password = e.target.value; });
+        document.getElementById('toggle-login-pw').addEventListener('click', () => { lf.showPw = !lf.showPw; render(); });
+        const fillDemoBtn = document.getElementById('fill-demo-btn');
+        if (fillDemoBtn) {
+          fillDemoBtn.addEventListener('click', () => { lf.username = 'mino_kobo'; lf.password = 'demo1234'; lf.error = ''; render(); });
+        }
+        document.getElementById('login-dev-toggle').addEventListener('click', () => { state.devMode = !state.devMode; render(); });
+        document.getElementById('login-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const u = lf.username.trim();
+          const p = lf.password;
+          if (!u || !p) { lf.error = 'ユーザー名とパスワードを入力してください。'; render(); return; }
+          const res = ApiService.login(u, p);
+          if (!res.ok) { lf.error = res.error; render(); return; }
+          resetWorkingState();
+          state.currentUsername = res.account.username;
+          go(res.account.firstLoginPending || !res.account.selectedCraft ? 'craftSelect' : 'home');
+        });
+        document.getElementById('go-register-btn').addEventListener('click', () => { state.registerForm = { username: '', pw1: '', pw2: '', selectedCraft: null, showPw: false, error: '' }; go('register'); });
+      }
+
+      // --- 2. 新規アカウント登録画面 ---
+      function renderRegister(vc) {
+        const rf = state.registerForm;
+        const craftList = ['美濃焼', '九谷焼', '常滑焼'];
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '新規アカウント登録', leftBtn: { id: 'reg-back-btn', label: '戻る' } })}
+          <main class="flex-1 px-md py-lg pb-xl flex flex-col gap-lg">
+            <article class="bg-surface-container border border-outline rounded-md p-lg flex flex-col gap-md">
+              ${UI.ErrorMessage({ message: rf.error })}
+              <form id="reg-form" class="flex flex-col gap-md" novalidate>
+                <label class="flex flex-col gap-xs">
+                  <span class="font-label text-label-lg text-on-surface">ユーザー名</span>
+                  <input id="reg-user" type="text" value="${esc(rf.username)}" placeholder="例：tokoname_kobo" class="w-full min-h-[48px] px-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+                </label>
+                <label class="flex flex-col gap-xs">
+                  <span class="font-label text-label-lg text-on-surface">パスワード</span>
+                  <input id="reg-pw1" type="${rf.showPw ? 'text' : 'password'}" value="${esc(rf.pw1)}" placeholder="パスワードを入力" class="w-full min-h-[48px] px-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+                </label>
+                <label class="flex flex-col gap-xs">
+                  <span class="font-label text-label-lg text-on-surface">パスワード（確認）</span>
+                  <input id="reg-pw2" type="${rf.showPw ? 'text' : 'password'}" value="${esc(rf.pw2)}" placeholder="同じパスワードを再入力" class="w-full min-h-[48px] px-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+                </label>
+                <button id="reg-toggle-pw" type="button" class="self-start min-h-[48px] px-md rounded-sm bg-surface text-primary border border-outline flex items-center gap-xs cursor-pointer">
+                  <span class="material-symbols-outlined text-title-md">${rf.showPw ? 'visibility_off' : 'visibility'}</span>
+                  <span class="font-label text-label-md">${rf.showPw ? 'パスワードを隠す' : 'パスワードを表示'}</span>
+                </button>
+
+                <div class="pt-md border-t border-accent/50 flex flex-col gap-sm">
+                  <div class="flex flex-col gap-xs">
+                    <span class="font-label text-label-lg text-on-surface">担当する伝統工芸品（必須）</span>
+                    <span class="font-body text-label-md font-normal text-on-surface-variant">登録した工芸品がホーム画面や工芸品情報に反映されます。</span>
+                  </div>
+                  <div class="flex flex-col gap-sm" role="radiogroup" aria-label="伝統工芸品の選択">
+                    ${craftList.map(cname => {
+                      const isSel = rf.selectedCraft === cname;
+                      const cInfo = CRAFTS_DB[cname];
+                      return `
+                        <button type="button" data-regcraft="${cname}" class="reg-craft-btn w-full min-h-[52px] px-md py-sm rounded-sm flex flex-row items-center justify-between gap-sm text-left cursor-pointer ${isSel ? 'bg-primary-container border-2 border-primary' : 'bg-surface border border-outline'}">
+                          <div class="flex flex-col">
+                            <span class="font-display text-title-md ${isSel ? 'text-primary' : 'text-on-surface'}">${cname}</span>
+                            <span class="font-body text-label-md font-normal text-on-surface-variant">${esc(cInfo ? cInfo.enName : '')}</span>
+                          </div>
+                          <span class="material-symbols-outlined text-title-md ${isSel ? 'text-primary' : 'text-on-surface-variant'}" ${isSel ? 'style="font-variation-settings: \'FILL\' 1;"' : ''}>${isSel ? 'radio_button_checked' : 'radio_button_unchecked'}</span>
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+
+                <button type="submit" class="w-full min-h-[52px] rounded bg-primary text-on-primary font-label text-label-lg cursor-pointer mt-xs">アカウントを登録する</button>
+              </form>
+            </article>
+          </main>
+        `;
+        document.getElementById('reg-back-btn').addEventListener('click', () => go('login'));
+        document.getElementById('reg-user').addEventListener('input', e => { rf.username = e.target.value; });
+        document.getElementById('reg-pw1').addEventListener('input', e => { rf.pw1 = e.target.value; });
+        document.getElementById('reg-pw2').addEventListener('input', e => { rf.pw2 = e.target.value; });
+        document.getElementById('reg-toggle-pw').addEventListener('click', () => { rf.showPw = !rf.showPw; render(); });
+        document.querySelectorAll('.reg-craft-btn').forEach(b => b.addEventListener('click', () => {
+          rf.selectedCraft = b.dataset.regcraft;
+          rf.error = '';
+          render();
+        }));
+        document.getElementById('reg-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const u = rf.username.trim();
+          if (!u || !rf.pw1 || !rf.pw2) { rf.error = 'ユーザー名・パスワード・確認用パスワードをすべて入力してください。'; render(); return; }
+          if (rf.pw1 !== rf.pw2) { rf.error = 'パスワードと確認用パスワードが一致していません。'; render(); return; }
+          if (!rf.selectedCraft) { rf.error = '担当する伝統工芸品（美濃焼・九谷焼・常滑焼）を1つ選択してください。'; render(); return; }
+          const res = ApiService.register(u, rf.pw1, rf.selectedCraft);
+          if (!res.ok) { rf.error = res.error; render(); return; }
+          state.loginForm = { username: u, password: '', showPw: false, error: '' };
+          go('login');
+        });
+      }
+
+      // --- 3. 工芸品選択画面（暫定案：初回ログイン後） ---
+      function renderCraftSelect(vc) {
+        const user = currentUser();
+        const selected = user.selectedCraft || null;
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '工芸品選択（暫定案）' })}
+          <main class="flex-1 px-md py-lg pb-xl flex flex-col gap-lg">
+            <div class="flex flex-col gap-xs">
+              <h1 class="font-headline text-headline-lg text-on-surface">担当する工芸品を選択</h1>
+              <p class="font-body text-body-md text-on-surface-variant">投稿作成時に参照する工芸品を1つ選択してください（初期状態は未選択です）。</p>
+            </div>
+            <div class="flex flex-col gap-md">
+              ${Object.values(CRAFTS_DB).map(c => {
+                const isSel = selected === c.name;
+                return `
+                  <button type="button" data-craft="${c.name}" class="cs-card w-full text-left bg-surface-container ${isSel ? 'border-2 border-primary' : 'border border-outline'} rounded-md p-md flex flex-col gap-sm cursor-pointer">
+                    <div class="w-full min-h-[104px] p-md rounded-sm border border-dashed border-outline bg-surface flex flex-col items-center justify-center gap-xs text-center">
+                      <span class="material-symbols-outlined text-title-lg text-on-surface-variant">add_photo_alternate</span>
+                      <span class="font-label text-label-md text-on-surface">${esc(c.name)}の代表的な画像（ユーザー自身が登録予定）</span>
+                      <span class="font-body text-label-md font-normal text-on-surface-variant">※システム側からは提示しません</span>
+                    </div>
+                    <div class="flex flex-row items-center justify-between">
+                      <span class="font-display text-title-md text-on-surface">${c.name}</span>
+                      ${isSel ? UI.StatusBadge({ label: '選択中', tone: 'primary' }) : ''}
+                    </div>
+                    <p class="font-body text-body-md text-on-surface-variant">${esc(c.shortDesc)}</p>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+            ${UI.PrimaryButton({ id: 'cs-confirm-btn', label: selected ? '選択を確定する' : '工芸品を1つ選択してください', disabled: !selected })}
+          </main>
+        `;
+        document.querySelectorAll('.cs-card').forEach(b => b.addEventListener('click', () => { user.selectedCraft = b.dataset.craft; render(); }));
+        document.getElementById('cs-confirm-btn').addEventListener('click', () => {
+          if (!user.selectedCraft) return;
+          user.firstLoginPending = false;
+          go('home');
+        });
+      }
+
+      // --- 4. ホーム画面 ---
+      function renderHome(vc) {
+        const user = currentUser();
+        const craft = CRAFTS_DB[user.selectedCraft || '美濃焼'];
+        const latestDraft = user.history.find(h => statusCodeFrom(h.statusCode || h.status) !== 'CONFIRMED');
+        const latestPost = user.history.find(h => statusCodeFrom(h.statusCode || h.status) === 'CONFIRMED') || user.history[0];
+
+        vc.innerHTML = `
+          <header class="w-full bg-surface-container border-b border-accent/40 px-md py-md flex flex-row items-center justify-between gap-sm">
+            <div class="flex flex-row items-center gap-sm min-w-0">
+              <div class="w-[36px] h-[36px] rounded-sm bg-surface border border-outline flex items-center justify-center shrink-0">${potterySvg(22)}</div>
+              <div class="flex flex-col min-w-0">
+                <span class="font-display text-headline-md text-primary leading-tight">匠つむぎ</span>
+                <span class="font-body text-label-md font-normal text-on-surface-variant truncate">${esc(user.displayName)}（${esc(user.username)}）</span>
+              </div>
+            </div>
+            <span class="shrink-0 px-sm py-xs rounded-sm bg-primary-container text-on-primary-container font-display text-label-md">${esc(craft.name)}</span>
+          </header>
+
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            <h1 class="font-display text-headline-lg text-on-surface">あなたの作品の魅力を伝えましょう。</h1>
+
+            <article class="bg-surface-container border border-outline border-t-2 border-t-accent rounded-md p-md flex flex-col gap-md">
+              <div class="w-full min-h-[128px] p-md rounded-sm border border-dashed border-outline bg-surface flex flex-col items-center justify-center gap-xs text-center">
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant">add_photo_alternate</span>
+                <span class="font-label text-label-md text-on-surface">${esc(craft.name)}の代表的な画像（ユーザー自身が登録予定）</span>
+                <span class="font-body text-label-md font-normal text-on-surface-variant">※システム側からは提示しない運用です</span>
+              </div>
+              <div class="flex flex-col gap-xs">
+                <h2 class="font-headline text-headline-md text-on-surface">AIで投稿を作成</h2>
+                <p class="font-body text-body-md font-normal text-on-surface-variant">写真と簡単な説明から、SNS向けの投稿文を作成できます。</p>
+              </div>
+              ${UI.PrimaryButton({ id: 'home-create-btn', label: '投稿を作成する', icon: 'add_a_photo' })}
+            </article>
+
+            ${latestDraft ? `
+              <section class="flex flex-col gap-sm pt-xs border-t border-accent/40">
+                <h2 class="font-title text-title-md text-on-surface">最近の下書き・確認待ち</h2>
+                <article class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-md">
+                  <div class="flex flex-row items-start gap-md">
+                    <img src="${(latestDraft.photos[0] || SAMPLE_PHOTOS[0]).src}" ${IMG_FALLBACK_ATTR} alt="下書き" class="w-20 h-20 object-cover rounded-sm border border-outline shrink-0">
+                    <div class="flex-1 min-w-0 flex flex-col gap-xs">
+                      <div>${UI.StatusBadge({ label: statusLabel(latestDraft.statusCode || latestDraft.status), tone: statusTone(latestDraft.statusCode || latestDraft.status) })}</div>
+                      <p class="font-body text-body-md font-normal text-on-surface truncate">${esc(latestDraft.summary || '（概要未入力）')}</p>
+                      <span class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">${esc(latestDraft.updatedAt)}</span>
+                    </div>
+                  </div>
+                  ${UI.SecondaryButton({ id: 'home-resume-draft-btn', label: latestDraft.stage === 'preGen' ? '下書きを再開する' : '編集・確認を再開する', icon: 'edit' })}
+                </article>
+              </section>
+            ` : ''}
+
+            ${latestPost ? `
+              <section class="flex flex-col gap-sm pt-xs border-t border-accent/40">
+                <h2 class="font-title text-title-md text-on-surface">最近作成した投稿内容</h2>
+                <button id="home-recent-btn" type="button" class="w-full text-left bg-surface-container border border-outline rounded-md p-md flex flex-row items-start gap-md cursor-pointer">
+                  <img src="${(latestPost.photos[0] || SAMPLE_PHOTOS[0]).src}" ${IMG_FALLBACK_ATTR} alt="投稿" class="w-20 h-20 object-cover rounded-sm border border-outline shrink-0">
+                  <div class="flex-1 min-w-0 flex flex-col gap-xs">
+                    <div class="flex flex-row items-center justify-between gap-sm">
+                      ${UI.StatusBadge({ label: statusLabel(latestPost.statusCode || latestPost.status), tone: statusTone(latestPost.statusCode || latestPost.status) })}
+                      <span class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">${esc(latestPost.updatedAt.split(' ')[0])}</span>
+                    </div>
+                    <p class="font-body text-body-md font-normal text-on-surface line-clamp-2">${esc((latestPost.posts.Instagram.jaText || latestPost.posts.Facebook.jaText || latestPost.summary || '（下書き）'))}</p>
+                  </div>
+                </button>
+              </section>
+            ` : ''}
+
+            ${UI.SecondaryButton({ id: 'home-craft-info-btn', label: '工芸品情報を確認する', icon: 'menu_book' })}
+          </main>
+        `;
+        document.getElementById('home-create-btn').addEventListener('click', () => {
+          state.draft = createEmptyDraft();
+          state.photoError = '';
+          state.photoSavedMsg = '';
+          go('photoInput');
+        });
+        if (latestDraft) {
+          document.getElementById('home-resume-draft-btn').addEventListener('click', () => {
+            loadHistoryIntoDraft(latestDraft);
+            go(latestDraft.stage === 'preGen' ? 'photoInput' : 'postEdit');
+          });
+        }
+        if (latestPost) {
+          document.getElementById('home-recent-btn').addEventListener('click', () => { state.selectedHistoryId = latestPost.id; go('historyDetail'); });
+        }
+        document.getElementById('home-craft-info-btn').addEventListener('click', () => go('craftInfo'));
+      }
+
+      // --- 5. ステップ1：写真・概要入力画面（空から開始、複数ファイル選択・バイト単位容量/形式検証） ---
+      function validatePhotosForSns(photos, sns) {
+        const rule = APP_CONFIG.photoLimits[sns];
+        if (photos.length > rule.maxCount) return `写真は最大${rule.maxCount}枚まで登録できます。`;
+        for (const p of photos) {
+          const isValidExt = rule.formats.includes(p.type) || /\.(jpe?g|png)$/i.test(p.name || '');
+          if (!isValidExt) return `「${p.name}」は非対応の形式です（JPG / JPEG / PNG のみ対応）。`;
+          if (Number(p.sizeBytes || 0) > rule.maxSizeBytes) return `「${p.name}」（${formatMb(p.sizeBytes)}MB）は${sns}の上限（${rule.maxSizeMb}MB）を超えています。削除または変更してください。`;
+        }
+        return '';
+      }
+
+      function markDraftModified(reason) {
+        const d = state.draft;
+        if (d.statusCode === 'CONFIRMED') {
+          d.statusCode = d.stage === 'postGen' ? 'REVIEW_REQUIRED' : 'DRAFT';
+        }
+        d.posts.Instagram.confirmed = false;
+        d.posts.Facebook.confirmed = false;
+        d.finalChecks = [false, false, false, false];
+        if (reason === 'photos' && d.stage === 'postGen') {
+          d.posts.Instagram.needsRetranslate = Boolean(d.posts.Instagram.enText);
+          d.posts.Facebook.needsRetranslate = Boolean(d.posts.Facebook.enText);
+        }
+      }
+
+      function renderPhotoInput(vc) {
+        const user = currentUser();
+        const d = state.draft;
+        const rule = APP_CONFIG.photoLimits[d.sns];
+        const validationErr = validatePhotosForSns(d.photos, d.sns);
+        const displayErr = state.photoError || validationErr;
+        const totalSizeMb = formatMb(d.photos.reduce((a, p) => a + Number(p.sizeBytes || 0), 0));
+        const canAnalyze = d.photos.length > 0 && !validationErr && d.consents.every(Boolean);
+
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '新規投稿作成', leftBtn: { id: 'pi-back-btn', label: '戻る' }, rightBadge: user.selectedCraft })}
+          ${UI.StepIndicator({ step: 1, total: 4, label: '写真・概要入力' })}
+
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            <section class="bg-surface-container border-2 border-primary/40 border-t-2 border-t-accent rounded-md p-lg flex flex-col gap-md">
+              <div class="flex flex-row items-center justify-between gap-sm flex-wrap">
+                <div class="flex flex-row items-center gap-xs">
+                  <span class="material-symbols-outlined text-title-md text-primary">photo_camera</span>
+                  <h2 class="font-headline text-headline-md text-on-surface">作品の写真（必須）</h2>
+                </div>
+                <span class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">${d.photos.length} / ${rule.maxCount}枚（合計 ${totalSizeMb} MB）</span>
+              </div>
+
+              ${UI.ErrorMessage({ message: displayErr })}
+
+              <input id="pi-file-input" type="file" multiple accept=".jpg,.jpeg,.png,image/jpeg,image/png" class="hidden">
+              <div class="p-md rounded-sm border border-dashed border-primary/50 bg-surface flex flex-col items-center gap-sm text-center">
+                <span class="material-symbols-outlined text-display-sm text-primary">add_photo_alternate</span>
+                <p class="font-body text-body-md font-normal text-on-surface">作品の魅力が伝わる写真を選んでください</p>
+                <div class="w-full flex flex-col gap-sm">
+                  ${UI.PrimaryButton({ id: 'pi-pick-file-btn', label: '端末から写真を選択する（複数可）', icon: 'add_photo_alternate' })}
+                  ${state.devMode ? `
+                    <button id="pi-load-sample-btn" type="button" class="w-full min-h-[48px] rounded-sm bg-surface-container text-primary border border-outline font-label text-label-md cursor-pointer">
+                      開発者・デモ用：サンプル作品を読み込む
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              ${d.photos.length === 0 ? `
+                <p class="font-body text-label-md font-normal text-on-surface-variant text-center">JPG / JPEG / PNG、最大${rule.maxCount}枚、1枚あたり${rule.maxSizeMb}MB以下（本アプリ独自の上限）</p>
+              ` : `
+                <div class="flex flex-col gap-sm">
+                  ${d.photos.map((p, idx) => `
+                    <div class="p-sm rounded-sm bg-surface border border-outline flex flex-row items-center justify-between gap-sm flex-wrap">
+                      <div class="flex flex-row items-center gap-sm min-w-0 flex-1">
+                        <img src="${p.src}" ${IMG_FALLBACK_ATTR} alt="${esc(p.name)}" class="w-16 h-16 object-cover rounded-sm border border-outline shrink-0">
+                        <div class="flex-1 min-w-0 flex flex-col">
+                          <span class="font-label text-label-md text-on-surface truncate">${esc(p.name)}</span>
+                          <span class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">${formatMb(p.sizeBytes)} MB</span>
+                        </div>
+                      </div>
+                      <div class="flex flex-row items-center gap-xs shrink-0">
+                        <button type="button" data-idx="${idx}" class="pi-up min-w-[48px] min-h-[48px] rounded-sm bg-surface-container border border-outline text-on-surface flex items-center justify-center cursor-pointer" aria-label="上へ"><span class="material-symbols-outlined text-title-md">arrow_upward</span></button>
+                        <button type="button" data-idx="${idx}" class="pi-down min-w-[48px] min-h-[48px] rounded-sm bg-surface-container border border-outline text-on-surface flex items-center justify-center cursor-pointer" aria-label="下へ"><span class="material-symbols-outlined text-title-md">arrow_downward</span></button>
+                        <button type="button" data-idx="${idx}" class="pi-del min-w-[48px] min-h-[48px] rounded-sm bg-error-container border border-error text-error flex items-center justify-center cursor-pointer" aria-label="削除"><span class="material-symbols-outlined text-title-md">delete</span></button>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </section>
+
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <label for="pi-summary" class="font-title text-title-md text-on-surface">作品の概要・説明（任意）</label>
+              <textarea id="pi-summary" rows="3" placeholder="例：冬に向けて仕上げた作品です。手触りの温かみを伝えたいです。" class="w-full p-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">${esc(d.summary)}</textarea>
+            </section>
+
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <h2 class="font-title text-title-md text-on-surface">投稿先SNSの選択</h2>
+              <div class="flex flex-row gap-sm">
+                ${['Instagram', 'Facebook', '両方'].map(s => `
+                  <button type="button" data-sns="${s}" class="pi-sns-btn flex-1 min-h-[48px] rounded-sm font-label text-label-md cursor-pointer ${d.sns === s ? 'bg-primary text-on-primary border border-primary' : 'bg-surface-container text-on-surface border border-outline'}">${s}</button>
+                `).join('')}
+              </div>
+              <p class="font-body text-label-md font-normal text-on-surface-variant">本アプリ独自の登録上限：JPG / JPEG / PNG、最大${rule.maxCount}枚、1枚あたり${rule.maxSizeMb}MB以下</p>
+            </section>
+
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <h2 class="font-title text-title-md text-on-surface">AI送信前の確認（すべて必須）</h2>
+              ${[
+                '外部AIサービスに写真や入力情報が送信されることを理解した。',
+                '無料枠における送信データの取り扱いを確認した。',
+                '写真を使用する権利を保有している。',
+                '写真に個人情報や機密情報が含まれていない。'
+              ].map((txt, i) => `
+                <label class="min-h-[48px] py-xs flex flex-row items-center gap-sm cursor-pointer">
+                  <input type="checkbox" data-cidx="${i}" class="pi-consent w-5 h-5 rounded-sm text-primary border-outline shrink-0" ${d.consents[i] ? 'checked' : ''}>
+                  <span class="font-body text-body-md font-normal text-on-surface">${txt}</span>
+                </label>
+              `).join('')}
+            </section>
+
+            ${state.photoSavedMsg ? `
+              <div role="status" class="p-md rounded-sm bg-success-container text-on-success-container border border-success flex flex-row items-center gap-sm">
+                <span class="material-symbols-outlined text-title-md text-success shrink-0" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">check_circle</span>
+                <span class="font-body text-body-md font-normal">${esc(state.photoSavedMsg)}</span>
+              </div>
+            ` : ''}
+
+            <div class="flex flex-col gap-sm">
+              ${UI.PrimaryButton({ id: 'pi-analyze-btn', label: 'AIで写真を分析する', icon: 'auto_awesome', disabled: !canAnalyze })}
+              ${UI.SecondaryButton({ id: 'pi-save-draft-btn', label: '下書き保存' })}
+            </div>
+          </main>
+        `;
+
+        document.getElementById('pi-back-btn').addEventListener('click', () => {
+          const backTarget = d.editingHistoryId ? 'historyDetail' : 'home';
+          if (d.photos.length > 0 || d.summary.trim()) {
+            openModal({
+              title: d.editingHistoryId ? '履歴詳細に戻りますか？' : 'ホームに戻りますか？',
+              body: '保存していない入力内容は破棄されます。',
+              confirmText: '破棄して戻る',
+              cancelText: '入力を続ける',
+              danger: true,
+              onConfirm: () => go(backTarget)
+            });
+          } else {
+            go(backTarget);
+          }
+        });
+
+        document.querySelectorAll('.pi-sns-btn').forEach(b => b.addEventListener('click', () => {
+          if (d.sns !== b.dataset.sns) {
+            d.sns = b.dataset.sns;
+            if (d.sns !== '両方') d.activeSnsTab = d.sns;
+            markDraftModified('sns');
+          }
+          state.photoError = '';
+          state.photoSavedMsg = '';
+          render();
+        }));
+
+        document.getElementById('pi-pick-file-btn').addEventListener('click', () => document.getElementById('pi-file-input').click());
+        document.getElementById('pi-file-input').addEventListener('change', e => {
+          const files = Array.from(e.target.files || []);
+          e.target.value = '';
+          if (!files.length) return;
+          if (d.photos.length + files.length > rule.maxCount) {
+            state.photoError = `写真は最大${rule.maxCount}枚までです（現在${d.photos.length}枚）。`;
+            render();
+            return;
+          }
+          const errors = [];
+          const validFiles = [];
+          files.forEach(f => {
+            const isValidExt = rule.formats.includes(f.type) || /\.(jpe?g|png)$/i.test(f.name || '');
+            if (!isValidExt) {
+              errors.push(`「${f.name}」：非対応の形式です（JPG / JPEG / PNG のみ）。`);
+            } else if (f.size > rule.maxSizeBytes) {
+              errors.push(`「${f.name}」：容量（${formatMb(f.size)}MB）が${d.sns}の上限（${rule.maxSizeMb}MB）を超えています。`);
+            } else {
+              validFiles.push(f);
+            }
+          });
+          state.photoError = errors.join(' ');
+          if (!validFiles.length) { render(); return; }
+
+          Promise.all(validFiles.map(f => new Promise(resolve => {
+            const reader = new FileReader();
+            reader.onload = ev => resolve({
+              id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+              name: f.name,
+              sizeBytes: f.size,
+              type: f.type || 'image/jpeg',
+              src: ev.target.result
+            });
+            reader.readAsDataURL(f);
+          }))).then(loaded => {
+            d.photos.push(...loaded);
+            d.consents = [false, false, false, false];
+            markDraftModified('photos');
+            state.photoSavedMsg = '';
+            render();
+          });
+        });
+
+        const loadSampleBtn = document.getElementById('pi-load-sample-btn');
+        if (loadSampleBtn) {
+          loadSampleBtn.addEventListener('click', () => {
+            d.photos = SAMPLE_PHOTOS.slice(0, 2).map((p, idx) => Object.assign({ id: 'sp_' + Date.now() + '_' + idx }, p));
+            d.summary = `${user.selectedCraft}の作品サンプルです。`;
+            d.consents = [false, false, false, false];
+            d.recognitionByPhotoId = {};
+            markDraftModified('photos');
+            state.photoError = '';
+            state.photoSavedMsg = '';
+            render();
+          });
+        }
+
+        document.querySelectorAll('.pi-up').forEach(b => b.addEventListener('click', () => {
+          const i = Number(b.dataset.idx);
+          if (i > 0) {
+            const t = d.photos[i - 1]; d.photos[i - 1] = d.photos[i]; d.photos[i] = t;
+            markDraftModified('photos');
+            render();
+          }
+        }));
+        document.querySelectorAll('.pi-down').forEach(b => b.addEventListener('click', () => {
+          const i = Number(b.dataset.idx);
+          if (i < d.photos.length - 1) {
+            const t = d.photos[i + 1]; d.photos[i + 1] = d.photos[i]; d.photos[i] = t;
+            markDraftModified('photos');
+            render();
+          }
+        }));
+        document.querySelectorAll('.pi-del').forEach(b => b.addEventListener('click', () => {
+          const idx = Number(b.dataset.idx);
+          const removed = d.photos.splice(idx, 1)[0];
+          if (removed) delete d.recognitionByPhotoId[removed.id];
+          d.consents = [false, false, false, false];
+          markDraftModified('photos');
+          state.photoError = '';
+          render();
+        }));
+        document.getElementById('pi-summary').addEventListener('input', e => {
+          d.summary = e.target.value;
+          markDraftModified('summary');
+        });
+        document.querySelectorAll('.pi-consent').forEach(cb => cb.addEventListener('change', () => {
+          d.consents[Number(cb.dataset.cidx)] = cb.checked;
+          render();
+        }));
+        document.getElementById('pi-save-draft-btn').addEventListener('click', () => {
+          d.stage = 'preGen';
+          d.statusCode = 'DRAFT';
+          saveDraftToHistory('DRAFT');
+          state.photoSavedMsg = '写真・概要を下書きとして保存しました（ブラウザ再読み込み時は保持されません）。';
+          render();
+        });
+        document.getElementById('pi-analyze-btn').addEventListener('click', () => {
+          if (!canAnalyze) return;
+          startRecognitionProcess();
+        });
+      }
+
+      // --- 6. AI画像認識処理中（1枚ずつ自動進行・二重実行防止・失敗画像のみ再試行） ---
+      function startRecognitionProcess() {
+        if (state.recJob.running) return;
+        state.recJob = { running: true, currentIndex: 0, errorMsg: '', failedPhotoId: null };
+        go('imageRecognizing');
+        processNextPhoto();
+      }
+
+      function processNextPhoto() {
+        const d = state.draft;
+        const idx = state.recJob.currentIndex;
+        if (idx >= d.photos.length) {
+          state.recJob.running = false;
+          d.activeRecognitionPhotoIndex = 0;
+          go('recognitionReview');
+          return;
+        }
+        const photo = d.photos[idx];
+        // すでに成功済みの画像はスキップして結果を保持
+        if (d.recognitionByPhotoId[photo.id] && d.recognitionByPhotoId[photo.id].status === 'done') {
+          state.recJob.currentIndex++;
+          processNextPhoto();
+          return;
+        }
+        render();
+        setTimeout(() => {
+          if (state.screen !== 'imageRecognizing') return;
+          const res = ApiService.recognizeSinglePhoto(photo, currentUser().selectedCraft);
+          if (!res.ok) {
+            state.recJob.running = false;
+            state.recJob.errorMsg = res.error;
+            state.recJob.failedPhotoId = photo.id;
+            render();
+            return;
+          }
+          d.recognitionByPhotoId[photo.id] = { status: 'done', fields: res.fields };
+          state.recJob.currentIndex++;
+          processNextPhoto();
+        }, 700);
+      }
+
+      function renderImageRecognizing(vc) {
+        const d = state.draft;
+        const job = state.recJob;
+        const total = d.photos.length;
+        const doneCount = d.photos.filter(p => d.recognitionByPhotoId[p.id] && d.recognitionByPhotoId[p.id].status === 'done').length;
+        const currentPhoto = d.photos[Math.min(job.currentIndex, total - 1)] || SAMPLE_PHOTOS[0];
+        const pct = Math.round((doneCount / Math.max(1, total)) * 100);
+
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: 'AI画像認識', rightBadge: 'ステップ 1 → 2' })}
+          <main class="flex-1 px-md py-xl flex flex-col items-center justify-center gap-lg">
+            ${job.errorMsg ? `
+              <article class="w-full bg-surface-container border border-error rounded-md p-lg flex flex-col gap-md">
+                ${UI.ErrorMessage({ message: job.errorMsg })}
+                <div class="flex flex-row items-center gap-sm p-sm rounded-sm bg-surface border border-outline">
+                  <img src="${currentPhoto.src}" alt="${esc(currentPhoto.name)}" class="w-16 h-16 object-cover rounded-sm shrink-0">
+                  <span class="font-label text-label-md text-on-surface">${esc(currentPhoto.name)}（完了済み ${doneCount} / ${total}枚は保持されています）</span>
+                </div>
+                ${UI.PrimaryButton({ id: 'rec-retry-btn', label: '失敗した画像を再試行する' })}
+                ${UI.SecondaryButton({ id: 'rec-back-btn', label: '写真入力に戻る' })}
+              </article>
+            ` : `
+              <article class="w-full bg-surface-container border border-outline rounded-md p-lg flex flex-col items-center text-center gap-md">
+                ${UI.LoadingIndicator({ title: '写真の特徴を確認しています', subtitle: `${Math.min(job.currentIndex + 1, total)}枚目の写真を分析しています` })}
+                <img src="${currentPhoto.src}" alt="分析中" class="w-36 h-36 object-cover rounded-sm border border-outline">
+                <div class="w-full flex flex-col gap-xs">
+                  <div class="flex flex-row items-center justify-between">
+                    <span class="font-label text-label-md text-on-surface">進捗状況</span>
+                    <span class="font-label text-label-md text-primary tabular-nums">${doneCount} / ${total}枚 完了</span>
+                  </div>
+                  <div class="w-full h-3 rounded-full bg-surface border border-outline overflow-hidden">
+                    <div class="h-full bg-primary rounded-full" style="width:${pct}%"></div>
+                  </div>
+                </div>
+              </article>
+            `}
+          </main>
+        `;
+        if (job.errorMsg) {
+          document.getElementById('rec-retry-btn').addEventListener('click', () => {
+            state.recJob.errorMsg = '';
+            state.recJob.running = true;
+            processNextPhoto();
+          });
+          document.getElementById('rec-back-btn').addEventListener('click', () => go('photoInput'));
+        }
+      }
+
+      // --- 7. ステップ2：画像認識結果の確認・修正（画像ごと切替・AI値とユーザー修正値を分離保持） ---
+      function renderRecognitionReview(vc) {
+        const user = currentUser();
+        const d = state.draft;
+        const activeIdx = Math.min(d.activeRecognitionPhotoIndex, Math.max(0, d.photos.length - 1));
+        const activePhoto = d.photos[activeIdx];
+        const recEntry = activePhoto ? d.recognitionByPhotoId[activePhoto.id] : null;
+        const fields = [
+          { key: 'type', label: '器の種類' },
+          { key: 'color', label: '色彩' },
+          { key: 'shape', label: '形状' },
+          { key: 'pattern', label: '模様' },
+          { key: 'texture', label: '視覚的な質感' }
+        ];
+
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '認識結果の確認', leftBtn: { id: 'rr-back-btn', label: '戻る' }, rightBadge: user.selectedCraft })}
+          ${UI.StepIndicator({ step: 2, total: 4, label: '画像認識結果の確認・修正' })}
+
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            <div role="alert" class="p-md rounded-sm bg-warning-container text-on-warning-container border border-warning flex flex-row items-start gap-sm">
+              <span class="material-symbols-outlined text-title-md text-warning shrink-0">info</span>
+              <span class="font-body text-body-md font-normal">AIの認識結果は実際の作品と異なる場合があります。写真と見比べてご確認ください。</span>
+            </div>
+
+            <!-- 画像切替セレクター（最大10枚対応の仮案UI） -->
+            <div class="flex flex-row flex-wrap gap-xs">
+              ${d.photos.map((p, i) => `
+                <button type="button" data-pidx="${i}" class="rr-photo-tab min-h-[48px] px-md rounded-sm font-label text-label-md cursor-pointer ${i === activeIdx ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface border border-outline'}">${i + 1}枚目</button>
+              `).join('')}
+            </div>
+
+            ${activePhoto && recEntry ? `
+              <article class="bg-surface-container border border-outline border-t-2 border-t-accent rounded-md p-md flex flex-col gap-md">
+                <div class="flex flex-col gap-xs">
+                  <div class="flex flex-row items-center justify-between gap-sm">
+                    <span class="font-title text-title-md text-on-surface">${activeIdx + 1}枚目の認識結果</span>
+                    <span class="font-body text-label-md font-normal text-on-surface-variant truncate max-w-[55%]">${esc(activePhoto.name)}</span>
+                  </div>
+                  <img src="${activePhoto.src}" ${IMG_FALLBACK_ATTR} alt="${esc(activePhoto.name)}" class="w-full h-56 object-cover rounded-sm border border-outline">
+                </div>
+
+                ${fields.map(f => {
+                  const item = recEntry.fields[f.key];
+                  return `
+                    <label class="flex flex-col gap-xs">
+                      <div class="flex flex-row items-center justify-between gap-sm">
+                        <span class="font-label text-label-lg text-on-surface">${f.label}</span>
+                        ${UI.StatusBadge({ label: item.isEdited ? '手動修正済み' : 'AI抽出', tone: item.isEdited ? 'warning' : 'primary', icon: item.isEdited ? 'edit' : 'auto_awesome' })}
+                      </div>
+                      <input type="text" data-rkey="${f.key}" value="${esc(item.userValue)}" class="rr-input w-full min-h-[48px] px-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border ${item.isEdited ? 'border-warning' : 'border-outline'} focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+                      ${item.isEdited ? `<span class="font-body text-label-md font-normal text-on-surface-variant">AI抽出値：${esc(item.aiValue)}</span>` : ''}
+                    </label>
+                  `;
+                }).join('')}
+              </article>
+            ` : ''}
+
+            ${UI.PrimaryButton({ id: 'rr-next-btn', label: '認識結果を確認して投稿文を生成する' })}
+          </main>
+        `;
+
+        document.getElementById('rr-back-btn').addEventListener('click', () => go('photoInput'));
+        document.querySelectorAll('.rr-photo-tab').forEach(b => b.addEventListener('click', () => { d.activeRecognitionPhotoIndex = Number(b.dataset.pidx); render(); }));
+        document.querySelectorAll('.rr-input').forEach(inp => {
+          inp.addEventListener('input', () => {
+            const item = recEntry.fields[inp.dataset.rkey];
+            item.userValue = inp.value;
+            item.isEdited = item.userValue !== item.aiValue;
+            markDraftModified('recognition');
+          });
+        });
+        document.getElementById('rr-next-btn').addEventListener('click', () => startTextGenerationProcess());
+      }
+
+      // --- 8. AI投稿文生成処理中（自動進行） ---
+      function startTextGenerationProcess() {
+        if (state.genJob.running) return;
+        state.genJob = { running: true, step: 1, errorMsg: '' };
+        go('textGenerating');
+        setTimeout(() => {
+          if (state.screen !== 'textGenerating') return;
+          state.genJob.step = 2; render();
+          setTimeout(() => {
+            if (state.screen !== 'textGenerating') return;
+            const d = state.draft;
+            const craftName = currentUser().selectedCraft;
+            const targets = d.sns === '両方' ? ['Instagram', 'Facebook'] : [d.sns];
+            for (const t of targets) {
+              const res = ApiService.generateJapanesePost(t, craftName, d);
+              if (!res.ok) {
+                state.genJob.running = false;
+                state.genJob.errorMsg = res.error;
+                render();
+                return;
+              }
+              d.posts[t].jaText = res.jaText;
+              d.posts[t].jaHashtags = res.jaHashtags;
+              d.posts[t].enText = '';
+              d.posts[t].enHashtags = [];
+              d.posts[t].needsRetranslate = false;
+              d.posts[t].confirmed = false;
+            }
+            d.activeSnsTab = targets[0];
+            d.stage = 'postGen';
+            d.statusCode = 'REVIEW_REQUIRED';
+            d.finalChecks = [false, false, false, false];
+            state.genJob.running = false;
+            go('postEdit');
+          }, 600);
+        }, 500);
+      }
+
+      function renderTextGenerating(vc) {
+        const g = state.genJob;
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: 'AI投稿文生成', rightBadge: 'ステップ 2 → 3' })}
+          <main class="flex-1 px-md py-xl flex flex-col items-center justify-center gap-lg">
+            ${g.errorMsg ? `
+              <article class="w-full bg-surface-container border border-error rounded-md p-lg flex flex-col gap-md">
+                ${UI.ErrorMessage({ message: g.errorMsg })}
+                ${UI.PrimaryButton({ id: 'tg-retry-btn', label: '再試行する' })}
+                ${UI.SecondaryButton({ id: 'tg-back-btn', label: '認識結果に戻る' })}
+              </article>
+            ` : `
+              <article class="w-full bg-surface-container border border-outline rounded-md p-lg flex flex-col items-center gap-lg">
+                ${UI.LoadingIndicator({ title: '作品の魅力が伝わる文章を作成しています' })}
+                <div class="w-full flex flex-col gap-sm">
+                  <div class="p-sm rounded-sm bg-success-container text-on-success-container flex flex-row items-center gap-xs font-body text-body-md font-normal"><span class="material-symbols-outlined text-title-md text-success" style="font-variation-settings: 'FILL' 1;">check_circle</span><span>画像認識結果を確認中</span></div>
+                  <div class="p-sm rounded-sm ${g.step >= 2 ? 'bg-success-container text-on-success-container' : 'bg-surface text-on-surface-variant'} flex flex-row items-center gap-xs font-body text-body-md font-normal"><span class="material-symbols-outlined text-title-md ${g.step >= 2 ? 'text-success' : 'text-on-surface-variant'}" ${g.step >= 2 ? 'style="font-variation-settings: \'FILL\' 1;"' : ''}>${g.step >= 2 ? 'check_circle' : 'hourglass_top'}</span><span>工芸品情報を参照中</span></div>
+                  <div class="p-sm rounded-sm bg-primary-container text-on-primary-container flex flex-row items-center gap-xs font-label text-label-lg"><span class="material-symbols-outlined text-title-md text-primary">autorenew</span><span>日本語の投稿文を生成中</span></div>
+                </div>
+              </article>
+            `}
+          </main>
+        `;
+        if (g.errorMsg) {
+          document.getElementById('tg-retry-btn').addEventListener('click', () => startTextGenerationProcess());
+          document.getElementById('tg-back-btn').addEventListener('click', () => go('recognitionReview'));
+        }
+      }
+
+      function computePostStats(post, langMode) {
+        const body = langMode === 'ja' ? post.jaText : langMode === 'en' ? post.enText : [post.jaText, post.enText].filter(Boolean).join('\n\n');
+        const tags = langMode === 'ja' ? post.jaHashtags : langMode === 'en' ? post.enHashtags : post.jaHashtags.concat(post.enHashtags);
+        const tagText = tags.join(' ');
+        const totalChars = body.length + (tagText ? tagText.length + 1 : 0);
+        return { totalChars, tagCount: tags.length };
+      }
+
+      // --- 9. ステップ3：投稿文生成・編集（SNS別独立管理・言語別ハッシュタグ個別編集） ---
+      function renderPostEdit(vc) {
+        const user = currentUser();
+        const d = state.draft;
+        const craft = CRAFTS_DB[user.selectedCraft];
+        const showTabs = d.sns === '両方';
+        const activeSns = showTabs ? d.activeSnsTab : d.sns;
+        const post = d.posts[activeSns];
+        const stats = computePostStats(post, d.langMode);
+        const showEnSection = d.langMode === 'en' || d.langMode === 'both';
+
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '投稿文の編集', leftBtn: { id: 'pe-back-btn', label: '戻る' }, rightBadge: user.selectedCraft })}
+          ${UI.StepIndicator({ step: 3, total: 4, label: '投稿文の生成・編集' })}
+
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            ${showTabs ? `
+              <div class="flex flex-row gap-xs p-xs bg-surface-container border border-outline rounded-md">
+                ${['Instagram', 'Facebook'].map(t => `
+                  <button type="button" data-tab="${t}" class="pe-tab flex-1 min-h-[48px] rounded-sm font-label text-label-lg cursor-pointer ${activeSns === t ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}">${t}</button>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            ${UI.ErrorMessage({ message: state.editError })}
+
+            <!-- 表示言語切替（暫定仕様・最終確認にも反映） -->
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <span class="font-title text-title-md text-on-surface">投稿言語の選択（暫定仕様）</span>
+              <div class="flex flex-row gap-xs">
+                ${[{ k: 'ja', l: '日本語' }, { k: 'en', l: 'English' }, { k: 'both', l: '日英併記' }].map(m => `
+                  <button type="button" data-lmode="${m.k}" class="pe-lang-btn flex-1 min-h-[48px] rounded-sm font-label text-label-md cursor-pointer ${d.langMode === m.k ? 'bg-primary text-on-primary' : 'bg-surface text-on-surface-variant border border-outline'}">${m.l}</button>
+                `).join('')}
+              </div>
+            </section>
+
+            <!-- 日本語投稿文（英語生成の前提として常に編集可能） -->
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-md">
+              <div class="flex flex-row items-center justify-between gap-sm flex-wrap">
+                <div class="flex flex-col">
+                  <h2 class="font-title text-title-md text-on-surface">${activeSns} 日本語投稿文</h2>
+                  <span class="font-body text-label-md text-on-surface-variant">再生成回数：設定予定</span>
+                </div>
+                <button id="pe-regen-btn" type="button" class="min-h-[48px] px-sm rounded-sm bg-surface text-primary border border-outline flex items-center gap-xs font-label text-label-md cursor-pointer">
+                  <span class="material-symbols-outlined text-title-md">refresh</span>
+                  <span>AI再生成</span>
+                </button>
+              </div>
+              <textarea id="pe-ja-text" rows="5" class="w-full p-md rounded-sm bg-surface-container text-on-surface font-body text-body-lg border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">${esc(post.jaText)}</textarea>
+            </section>
+
+            ${showEnSection ? `
+              <!-- 英語投稿文（English / 日英併記選択時のみ表示） -->
+              <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-md">
+                <div class="flex flex-row items-center justify-between gap-sm flex-wrap">
+                  <h2 class="font-title text-title-md text-on-surface">${activeSns} 英語投稿文（別処理・模擬出力）</h2>
+                </div>
+                ${post.needsRetranslate ? `
+                  <div role="alert" class="p-sm rounded-sm bg-warning-container text-on-warning-container border border-warning flex flex-col gap-xs">
+                    <span class="font-label text-label-md">再翻訳・再確認が必要です</span>
+                    <span class="font-body text-label-md">日本語の投稿文または写真が変更されました。下のボタンから英語を再生成するか、英語本文を修正してご確認ください。</span>
+                  </div>
+                ` : ''}
+                ${UI.SecondaryButton({ id: 'pe-gen-en-btn', label: post.enText ? '日本語から英語を再生成する' : '日本語から英語の投稿文を生成する', icon: 'translate' })}
+                <textarea id="pe-en-text" rows="4" placeholder="英語の投稿文は上のボタンから生成、または直接入力できます（仮の模擬英語出力）" class="w-full p-md rounded-sm bg-surface text-on-surface font-body text-body-md border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">${esc(post.enText)}</textarea>
+              </section>
+            ` : ''}
+
+            <!-- ハッシュタグ（言語別・個別編集対応・モーダル編集） -->
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-md">
+              <div class="flex flex-row items-center justify-between">
+                <h2 class="font-title text-title-md text-on-surface">ハッシュタグ（${d.langMode === 'en' ? '英語' : d.langMode === 'ja' ? '日本語' : '日本語・英語'}）</h2>
+                <span id="pe-tag-count" class="font-body text-label-md text-on-surface-variant tabular-nums">${stats.tagCount}個</span>
+              </div>
+
+              ${(d.langMode === 'ja' || d.langMode === 'both') ? `
+                <div class="flex flex-col gap-xs">
+                  <span class="font-label text-label-md text-on-surface-variant">日本語ハッシュタグ（タップで編集）</span>
+                  <div class="flex flex-wrap gap-sm">
+                    ${post.jaHashtags.map((t, i) => `
+                      <div class="inline-flex items-center rounded-sm bg-primary-container text-on-primary-container font-label text-label-md overflow-hidden">
+                        <button type="button" data-tlang="ja" data-tidx="${i}" class="pe-edit-tag min-h-[48px] px-sm cursor-pointer">${esc(t)}</button>
+                        <button type="button" data-tlang="ja" data-tidx="${i}" class="pe-del-tag min-w-[48px] min-h-[48px] flex items-center justify-center border-l border-outline/40 cursor-pointer" aria-label="削除">×</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${(d.langMode === 'en' || d.langMode === 'both') ? `
+                <div class="flex flex-col gap-xs">
+                  <span class="font-label text-label-md text-on-surface-variant">英語ハッシュタグ（タップで編集）</span>
+                  <div class="flex flex-wrap gap-sm">
+                    ${post.enHashtags.map((t, i) => `
+                      <div class="inline-flex items-center rounded-sm bg-primary-container text-on-primary-container font-label text-label-md overflow-hidden">
+                        <button type="button" data-tlang="en" data-tidx="${i}" class="pe-edit-tag min-h-[48px] px-sm cursor-pointer">${esc(t)}</button>
+                        <button type="button" data-tlang="en" data-tidx="${i}" class="pe-del-tag min-w-[48px] min-h-[48px] flex items-center justify-center border-l border-outline/40 cursor-pointer" aria-label="削除">×</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
+              ${d.langMode === 'both' ? `
+                <div class="flex flex-row items-center gap-xs">
+                  <span class="font-label text-label-md text-on-surface-variant shrink-0">追加先：</span>
+                  <button type="button" data-addlang="ja" class="pe-add-lang-btn flex-1 min-h-[48px] rounded-sm font-label text-label-md cursor-pointer ${d.tagAddLang !== 'en' ? 'bg-primary text-on-primary' : 'bg-surface text-on-surface border border-outline'}">日本語タグ</button>
+                  <button type="button" data-addlang="en" class="pe-add-lang-btn flex-1 min-h-[48px] rounded-sm font-label text-label-md cursor-pointer ${d.tagAddLang === 'en' ? 'bg-primary text-on-primary' : 'bg-surface text-on-surface border border-outline'}">英語タグ</button>
+                </div>
+              ` : ''}
+
+              <div class="flex flex-row items-center gap-sm">
+                <input id="pe-new-tag" type="text" placeholder="#タグを追加" class="flex-1 min-w-0 min-h-[48px] px-md rounded-sm bg-surface-container text-on-surface font-body text-body-md border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+                <button id="pe-add-tag" type="button" class="min-h-[48px] px-md rounded-sm bg-surface text-primary border border-outline font-label text-label-lg cursor-pointer">追加</button>
+              </div>
+            </section>
+
+            <!-- 文字数・制限目安カウンター（リアルタイム更新・上限未確定・カード外の補足表示） -->
+            <div class="pt-sm border-t border-accent/50 px-xs flex flex-col gap-xs">
+              <div class="flex flex-row items-center justify-between gap-sm">
+                <span class="font-body text-label-md font-normal text-on-surface-variant">選択言語の合計文字数（本文＋改行＋タグ）</span>
+                <span id="pe-char-count" class="font-label text-label-lg text-primary tabular-nums">${stats.totalChars}文字</span>
+              </div>
+              <p class="font-body text-label-md font-normal text-on-surface-variant">※上限は仕様確定後に設定予定</p>
+              <p class="font-body text-label-md font-normal text-on-surface-variant">参照工芸品：${esc(craft.name)}（出典：${esc(craft.meta.sourceName)}）</p>
+            </div>
+
+            <div class="flex flex-col gap-sm">
+              ${UI.PrimaryButton({ id: 'pe-next-btn', label: '最終確認へ進む' })}
+              ${UI.SecondaryButton({ id: 'pe-save-draft-btn', label: '下書き・確認待ちとして保存' })}
+            </div>
+          </main>
+        `;
+
+        function updatePostEditStatsDOM() {
+          const s = computePostStats(post, d.langMode);
+          const charEl = document.getElementById('pe-char-count');
+          const tagEl = document.getElementById('pe-tag-count');
+          if (charEl) charEl.textContent = `${s.totalChars}文字`;
+          if (tagEl) tagEl.textContent = `${s.tagCount}個`;
+        }
+
+        document.getElementById('pe-back-btn').addEventListener('click', () => go(d.editingHistoryId ? 'historyDetail' : 'recognitionReview'));
+        document.querySelectorAll('.pe-tab').forEach(t => t.addEventListener('click', () => { d.activeSnsTab = t.dataset.tab; render(); }));
+        document.querySelectorAll('.pe-lang-btn').forEach(b => b.addEventListener('click', () => {
+          if (d.langMode !== b.dataset.lmode) {
+            d.langMode = b.dataset.lmode;
+            markDraftModified('langMode');
+          }
+          render();
+        }));
+        document.querySelectorAll('.pe-add-lang-btn').forEach(b => b.addEventListener('click', () => {
+          d.tagAddLang = b.dataset.addlang;
+          render();
+        }));
+
+        document.getElementById('pe-ja-text').addEventListener('input', e => {
+          post.jaText = e.target.value;
+          if (post.enText) post.needsRetranslate = true;
+          markDraftModified('jaText');
+          updatePostEditStatsDOM();
+        });
+        const enTextEl = document.getElementById('pe-en-text');
+        if (enTextEl) {
+          enTextEl.addEventListener('input', e => {
+            post.enText = e.target.value;
+            post.needsRetranslate = false;
+            markDraftModified('enText');
+            updatePostEditStatsDOM();
+          });
+        }
+
+        document.getElementById('pe-regen-btn').addEventListener('click', () => {
+          openModal({
+            title: 'AIで日本語投稿文を再生成しますか？',
+            body: '再生成を実行すると、現在編集中の日本語投稿文の内容が上書きされます（再生成回数の上限は仕様確定後に設定予定）。',
+            confirmText: '上書きして再生成する',
+            cancelText: 'キャンセル',
+            onConfirm: () => {
+              const res = ApiService.generateJapanesePost(activeSns, user.selectedCraft, d);
+              if (!res.ok) { state.editError = res.error; render(); return; }
+              state.editError = '';
+              post.jaText = res.jaText;
+              if (post.enText) post.needsRetranslate = true;
+              markDraftModified('regen');
+              render();
+            }
+          });
+        });
+
+        const genEnBtn = document.getElementById('pe-gen-en-btn');
+        if (genEnBtn) {
+          genEnBtn.addEventListener('click', () => {
+            const res = ApiService.generateEnglishPost(activeSns, user.selectedCraft, post.jaText);
+            if (!res.ok) { state.editError = res.error; render(); return; }
+            state.editError = '';
+            post.enText = res.enText;
+            if (post.enHashtags.length === 0) post.enHashtags = res.enHashtags;
+            post.needsRetranslate = false;
+            markDraftModified('genEn');
+            render();
+          });
+        }
+
+        document.querySelectorAll('.pe-del-tag').forEach(b => b.addEventListener('click', () => {
+          const arr = b.dataset.tlang === 'en' ? post.enHashtags : post.jaHashtags;
+          arr.splice(Number(b.dataset.tidx), 1);
+          markDraftModified('tags');
+          render();
+        }));
+        document.querySelectorAll('.pe-edit-tag').forEach(b => b.addEventListener('click', () => {
+          const arr = b.dataset.tlang === 'en' ? post.enHashtags : post.jaHashtags;
+          const idx = Number(b.dataset.tidx);
+          openModal({
+            title: 'ハッシュタグを編集',
+            inputValue: arr[idx],
+            inputPlaceholder: '#タグ名',
+            confirmText: '保存する',
+            cancelText: 'キャンセル',
+            onConfirm: val => {
+              if (val && val.trim()) {
+                arr[idx] = val.trim().startsWith('#') ? val.trim() : '#' + val.trim();
+                markDraftModified('tags');
+                render();
+              }
+            }
+          });
+        }));
+        document.getElementById('pe-add-tag').addEventListener('click', () => {
+          const val = document.getElementById('pe-new-tag').value.trim();
+          if (!val) return;
+          const tag = val.startsWith('#') ? val : '#' + val;
+          const targetLang = d.langMode === 'en' ? 'en' : d.langMode === 'ja' ? 'ja' : (d.tagAddLang === 'en' ? 'en' : 'ja');
+          if (targetLang === 'en') post.enHashtags.push(tag); else post.jaHashtags.push(tag);
+          markDraftModified('tags');
+          render();
+        });
+
+        document.getElementById('pe-save-draft-btn').addEventListener('click', () => {
+          d.stage = 'postGen';
+          const code = d.statusCode === 'CONFIRMED' ? 'CONFIRMED' : 'REVIEW_REQUIRED';
+          d.statusCode = code;
+          saveDraftToHistory(code);
+          go('history');
+        });
+        document.getElementById('pe-next-btn').addEventListener('click', () => go('finalConfirm'));
+      }
+
+      // --- 10. ステップ4：最終確認画面（8条件の厳密検証＋不足項目明示） ---
+      function validateFinalConfirm(d) {
+        const missing = [];
+        const targets = d.sns === '両方' ? ['Instagram', 'Facebook'] : [d.sns];
+        if (d.photos.length === 0) {
+          missing.push('写真が1枚以上登録されていません。');
+        } else {
+          const photoErr = validatePhotosForSns(d.photos, d.sns);
+          if (photoErr) missing.push(photoErr);
+          const unrec = d.photos.filter(p => !d.recognitionByPhotoId[p.id] || d.recognitionByPhotoId[p.id].status !== 'done');
+          if (unrec.length > 0) missing.push(`画像認識が完了していない写真があります（${unrec.length}枚）。`);
+        }
+        if (!d.consents.every(Boolean)) {
+          missing.push('AI利用同意の必須項目がすべて選択されていません。');
+        }
+        targets.forEach(t => {
+          const post = d.posts[t];
+          if ((d.langMode === 'ja' || d.langMode === 'both') && !post.jaText.trim()) {
+            missing.push(`${t}の日本語投稿文が入力されていません。`);
+          }
+          if ((d.langMode === 'en' || d.langMode === 'both') && !post.enText.trim()) {
+            missing.push(`${t}の英語投稿文が入力・生成されていません。`);
+          }
+          if ((d.langMode === 'en' || d.langMode === 'both') && post.needsRetranslate) {
+            missing.push(`${t}の英語投稿文について再翻訳・再確認が完了していません。`);
+          }
+        });
+        if (!d.finalChecks.every(Boolean)) {
+          missing.push('保存前の最終確認チェック項目がすべて選択されていません。');
+        }
+        return missing;
+      }
+
+      function renderFinalConfirm(vc) {
+        const user = currentUser();
+        const d = state.draft;
+        const craft = CRAFTS_DB[user.selectedCraft];
+        const targets = d.sns === '両方' ? ['Instagram', 'Facebook'] : [d.sns];
+        const missingItems = validateFinalConfirm(d);
+        const canSave = missingItems.length === 0;
+
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '最終確認', leftBtn: { id: 'fc-back-btn', label: '編集に戻る' }, rightBadge: user.selectedCraft })}
+          ${UI.StepIndicator({ step: 4, total: 4, label: '投稿内容の最終確認' })}
+
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            <article class="bg-surface-container border border-outline border-t-2 border-t-accent rounded-md p-md flex flex-col gap-md">
+              <div class="flex flex-row items-center justify-between border-b border-accent/40 pb-sm">
+                <span class="font-label text-label-md text-on-surface-variant">投稿先：${esc(d.sns === '両方' ? 'Instagram / Facebook' : d.sns)}</span>
+                <span class="font-label text-label-md text-primary">言語：${d.langMode === 'ja' ? '日本語' : d.langMode === 'en' ? 'English' : '日英併記'}</span>
+              </div>
+
+              <div class="flex flex-row flex-wrap gap-sm">
+                ${d.photos.map((p, i) => `
+                  <div class="w-[100px] flex flex-col gap-xs">
+                    <img src="${p.src}" ${IMG_FALLBACK_ATTR} alt="${esc(p.name)}" class="w-full h-24 object-cover rounded-sm border border-outline">
+                    <span class="font-body text-label-md font-normal text-on-surface-variant">${i + 1}枚目</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${targets.map(t => {
+                const post = d.posts[t];
+                const stats = computePostStats(post, d.langMode);
+                return `
+                  <div class="pt-md border-t border-accent/40 flex flex-col gap-xs">
+                    <div class="flex flex-row items-center justify-between gap-sm">
+                      <span class="font-title text-title-md text-primary">${t}</span>
+                      <span class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">${stats.totalChars}文字 / タグ${stats.tagCount}個</span>
+                    </div>
+                    <span class="font-body text-label-md font-normal text-on-surface-variant">※上限は仕様確定後に設定予定</span>
+                    ${post.needsRetranslate ? `<span class="font-body text-label-md text-error">※英語の再翻訳・再確認が必要です</span>` : ''}
+                    ${(d.langMode === 'ja' || d.langMode === 'both') ? `<p class="font-body text-body-md font-normal text-on-surface whitespace-pre-line">${esc(post.jaText || '（未入力）')}</p><p class="font-body text-label-md font-normal text-primary">${esc(post.jaHashtags.join(' '))}</p>` : ''}
+                    ${(d.langMode === 'en' || d.langMode === 'both') ? `<p class="font-body text-body-md font-normal text-on-surface whitespace-pre-line pt-xs border-t border-outline">${esc(post.enText || '（英語文未生成）')}</p><p class="font-body text-label-md font-normal text-primary">${esc(post.enHashtags.join(' '))}</p>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </article>
+
+            <p class="font-body text-label-md font-normal text-on-surface-variant px-xs">参照情報：${esc(craft.name)}（出典：${esc(craft.meta.sourceName)}）</p>
+
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <h2 class="font-title text-title-md text-on-surface">保存前の最終確認（すべて必須）</h2>
+              ${[
+                '作品の説明に誤りがない。',
+                'AIが生成した内容を確認した。',
+                '写真と文章の内容が一致している。',
+                '写真の使用権限に問題がない。'
+              ].map((txt, i) => `
+                <label class="min-h-[48px] py-xs flex flex-row items-center gap-sm cursor-pointer">
+                  <input type="checkbox" data-fidx="${i}" class="fc-cb w-5 h-5 rounded-sm text-primary border-outline shrink-0" ${d.finalChecks[i] ? 'checked' : ''}>
+                  <span class="font-body text-body-md text-on-surface">${txt}</span>
+                </label>
+              `).join('')}
+            </section>
+
+            ${missingItems.length > 0 ? `
+              <section role="alert" class="bg-error-container text-on-error-container border border-error rounded-md p-md flex flex-col gap-xs">
+                <span class="font-title text-title-md text-error">確認済みとして保存できない理由（不足項目）</span>
+                <ul class="list-disc pl-5 flex flex-col gap-xs font-body text-body-md">
+                  ${missingItems.map(m => `<li>${esc(m)}</li>`).join('')}
+                </ul>
+              </section>
+            ` : ''}
+
+            <div class="flex flex-col gap-sm">
+              ${UI.PrimaryButton({ id: 'fc-save-btn', label: '内容を確認して保存する', disabled: !canSave })}
+              ${UI.SecondaryButton({ id: 'fc-edit-btn', label: '編集に戻る' })}
+            </div>
+          </main>
+        `;
+        document.getElementById('fc-back-btn').addEventListener('click', () => go('postEdit'));
+        document.getElementById('fc-edit-btn').addEventListener('click', () => go('postEdit'));
+        document.querySelectorAll('.fc-cb').forEach(cb => cb.addEventListener('change', () => { d.finalChecks[Number(cb.dataset.fidx)] = cb.checked; render(); }));
+        document.getElementById('fc-save-btn').addEventListener('click', () => {
+          if (!canSave) return;
+          d.posts.Instagram.confirmed = d.sns !== 'Facebook';
+          d.posts.Facebook.confirmed = d.sns !== 'Instagram';
+          d.stage = 'postGen';
+          d.statusCode = 'CONFIRMED';
+          state.selectedHistoryId = saveDraftToHistory('CONFIRMED');
+          go('complete');
+        });
+      }
+
+      function saveDraftToHistory(statusCode) {
+        const user = currentUser();
+        const d = state.draft;
+        const now = formatNow();
+        const code = statusCodeFrom(statusCode);
+        const snsText = d.sns === '両方' ? 'Instagram / Facebook' : d.sns;
+        const snapshot = {
+          id: d.editingHistoryId || ('h_' + Date.now()),
+          userId: user.username,
+          craft: user.selectedCraft,
+          sns: snsText,
+          stage: d.stage,
+          statusCode: code,
+          status: statusLabel(code),
+          selfPosted: false,
+          createdAt: now,
+          updatedAt: now,
+          photos: d.photos.map(p => Object.assign({}, p)),
+          summary: d.summary,
+          consents: (d.consents || [false, false, false, false]).slice(),
+          recognitionByPhotoId: JSON.parse(JSON.stringify(d.recognitionByPhotoId)),
+          langMode: d.langMode,
+          posts: JSON.parse(JSON.stringify(d.posts)),
+          finalChecks: (d.finalChecks || [false, false, false, false]).slice()
+        };
+        if (d.editingHistoryId) {
+          const idx = user.history.findIndex(h => h.id === d.editingHistoryId);
+          if (idx !== -1) {
+            snapshot.createdAt = user.history[idx].createdAt;
+            snapshot.selfPosted = user.history[idx].selfPosted;
+            user.history[idx] = snapshot;
+            return snapshot.id;
+          }
+        }
+        user.history.unshift(snapshot);
+        d.editingHistoryId = snapshot.id;
+        return snapshot.id;
+      }
+
+      function loadHistoryIntoDraft(item) {
+        state.draft = {
+          editingHistoryId: item.id,
+          stage: item.stage || 'postGen',
+          statusCode: statusCodeFrom(item.statusCode || item.status),
+          sns: item.sns.includes('/') ? '両方' : item.sns,
+          photos: (item.photos || []).map(p => Object.assign({}, p)),
+          summary: item.summary || '',
+          consents: (item.consents || [false, false, false, false]).slice(),
+          recognitionByPhotoId: JSON.parse(JSON.stringify(item.recognitionByPhotoId || {})),
+          activeRecognitionPhotoIndex: 0,
+          activeSnsTab: item.sns.includes('Facebook') && !item.sns.includes('Instagram') ? 'Facebook' : 'Instagram',
+          langMode: item.langMode || 'ja',
+          tagAddLang: 'ja',
+          posts: JSON.parse(JSON.stringify(item.posts)),
+          finalChecks: (item.finalChecks || [false, false, false, false]).slice()
+        };
+      }
+
+      // --- 11. 作成完了画面 ---
+      function renderComplete(vc) {
+        const user = currentUser();
+        const item = user.history.find(h => h.id === state.selectedHistoryId) || user.history[0];
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '匠つむぎ' })}
+          <main class="flex-1 px-md py-xl flex flex-col items-center justify-center gap-lg">
+            <article class="w-full bg-surface-container border border-outline border-t-2 border-t-accent rounded-md p-lg flex flex-col items-center text-center gap-md">
+              <div class="w-16 h-16 rounded-full bg-success-container border border-success/30 flex items-center justify-center">
+                <span class="material-symbols-outlined text-display-sm text-success" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+              </div>
+              <h1 class="font-display text-headline-lg text-on-surface">投稿内容の作成が完了しました</h1>
+              <p class="font-body text-body-md font-normal text-on-surface-variant">作成した内容は投稿履歴から確認できます</p>
+              ${item ? `
+                <div class="w-full pt-md border-t border-accent/40 flex flex-row items-center gap-md text-left">
+                  <img src="${(item.photos[0] || SAMPLE_PHOTOS[0]).src}" ${IMG_FALLBACK_ATTR} alt="サムネイル" class="w-16 h-16 object-cover rounded-sm border border-outline shrink-0">
+                  <div class="flex flex-col gap-xs min-w-0">
+                    <div>${UI.StatusBadge({ label: '保存完了', tone: 'success' })}</div>
+                    <span class="font-label text-label-md text-primary">対象SNS：${esc(item.sns)}</span>
+                    <span class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">保存日時：${esc(item.updatedAt)}</span>
+                  </div>
+                </div>
+              ` : ''}
+              <div class="w-full flex flex-col gap-sm pt-sm">
+                ${UI.PrimaryButton({ id: 'cmp-detail-btn', label: '作成した内容を確認する' })}
+                ${UI.SecondaryButton({ id: 'cmp-hist-btn', label: '投稿履歴を見る' })}
+                <button id="cmp-home-btn" type="button" class="w-full min-h-[48px] rounded bg-surface-container text-primary border border-outline font-label text-label-lg cursor-pointer">ホームに戻る</button>
+              </div>
+            </article>
+            <p class="font-body text-label-md font-normal text-on-surface-variant text-center">※発信サポート機能は仕様確定後に追加予定</p>
+          </main>
+        `;
+        document.getElementById('cmp-detail-btn').addEventListener('click', () => go('historyDetail'));
+        document.getElementById('cmp-hist-btn').addEventListener('click', () => go('history'));
+        document.getElementById('cmp-home-btn').addEventListener('click', () => go('home'));
+      }
+
+      // --- 12. 投稿履歴一覧画面（検索時のフォーカス維持） ---
+      function renderHistory(vc) {
+        const user = currentUser();
+        const f = state.historyFilter;
+
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '投稿履歴', rightBadge: user.selectedCraft })}
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-md">
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <div class="relative flex flex-row items-center">
+                <span class="material-symbols-outlined text-title-md text-on-surface-variant absolute left-3">search</span>
+                <input id="h-search" type="search" value="${esc(f.query)}" placeholder="作品名や文章で検索" class="w-full min-h-[48px] pl-10 pr-md rounded-sm bg-surface text-on-surface font-body text-body-md border border-outline focus:border-outline-focus focus:ring-1 focus:ring-outline-focus focus:outline-none">
+              </div>
+              <div class="flex flex-row gap-xs">
+                ${['all', 'Instagram', 'Facebook'].map(s => `
+                  <button type="button" data-hsns="${s}" class="h-sns-btn flex-1 min-h-[48px] rounded-sm font-label text-label-md cursor-pointer ${f.sns === s ? 'bg-primary text-on-primary' : 'bg-surface text-on-surface border border-outline'}">${s === 'all' ? 'すべて' : s}</button>
+                `).join('')}
+              </div>
+              <div class="flex flex-row gap-xs">
+                ${['all', '下書き', '確認待ち', '確認済み'].map(st => `
+                  <button type="button" data-hst="${st}" class="h-st-btn flex-1 min-h-[48px] rounded-sm font-label text-label-md cursor-pointer ${f.status === st ? 'bg-primary text-on-primary' : 'bg-surface text-on-surface border border-outline'}">${st === 'all' ? 'すべて' : st}</button>
+                `).join('')}
+              </div>
+            </section>
+
+            <p class="font-body text-label-md text-on-surface-variant px-xs">※モックアップのため保存データはページ再読み込みで初期化されます（実装版ではFastAPI＋SQLiteに保存）。</p>
+
+            <div id="h-list-container" class="flex flex-col gap-md"></div>
+          </main>
+        `;
+
+        function renderHistoryList() {
+          const container = document.getElementById('h-list-container');
+          if (!container) return;
+          const filtered = user.history.filter(h => {
+            const stLabel = statusLabel(h.statusCode || h.status);
+            const snsOk = f.sns === 'all' || h.sns.includes(f.sns);
+            const stOk = f.status === 'all' || stLabel === f.status;
+            const textBlob = (h.summary || '') + (h.posts.Instagram.jaText || '') + (h.posts.Facebook.jaText || '');
+            const qOk = !f.query.trim() || textBlob.includes(f.query.trim());
+            return snsOk && stOk && qOk;
+          });
+
+          if (filtered.length === 0) {
+            container.innerHTML = `
+              <div class="bg-surface-container border border-outline rounded-md p-xl flex flex-col items-center text-center gap-md">
+                <span class="material-symbols-outlined text-display-sm text-on-surface-variant">inbox</span>
+                <p class="font-body text-body-md text-on-surface-variant">投稿履歴がありません。</p>
+                ${UI.PrimaryButton({ id: 'h-empty-create', label: '新しく投稿を作成する' })}
+              </div>
+            `;
+            const emptyBtn = document.getElementById('h-empty-create');
+            if (emptyBtn) emptyBtn.addEventListener('click', () => { state.draft = createEmptyDraft(); go('photoInput'); });
+          } else {
+            container.innerHTML = filtered.map(h => `
+              <button type="button" data-hid="${h.id}" class="h-card w-full text-left bg-surface-container border border-outline rounded-md p-md flex flex-row items-start gap-md cursor-pointer">
+                <img src="${(h.photos[0] || SAMPLE_PHOTOS[0]).src}" ${IMG_FALLBACK_ATTR} alt="作品" class="w-20 h-20 object-cover rounded-sm border border-outline shrink-0">
+                <div class="flex-1 min-w-0 flex flex-col gap-xs">
+                  <div class="flex flex-row flex-wrap items-center gap-xs">
+                    ${UI.StatusBadge({ label: statusLabel(h.statusCode || h.status), tone: statusTone(h.statusCode || h.status) })}
+                    ${h.selfPosted ? UI.StatusBadge({ label: '投稿済み（自己申告）', tone: 'success' }) : ''}
+                    ${UI.StatusBadge({ label: h.sns, tone: 'neutral', icon: 'share' })}
+                  </div>
+                  <p class="font-body text-body-md text-on-surface line-clamp-2">${esc(h.posts.Instagram.jaText || h.posts.Facebook.jaText || h.summary || '（下書き）')}</p>
+                  <span class="font-body text-label-md text-on-surface-variant tabular-nums">更新：${esc(h.updatedAt)}</span>
+                </div>
+              </button>
+            `).join('');
+            container.querySelectorAll('.h-card').forEach(c => c.addEventListener('click', () => { state.selectedHistoryId = c.dataset.hid; go('historyDetail'); }));
+          }
+        }
+
+        renderHistoryList();
+        document.getElementById('h-search').addEventListener('input', e => { f.query = e.target.value; renderHistoryList(); });
+        document.querySelectorAll('.h-sns-btn').forEach(b => b.addEventListener('click', () => { f.sns = b.dataset.hsns; render(); }));
+        document.querySelectorAll('.h-st-btn').forEach(b => b.addEventListener('click', () => { f.status = b.dataset.hst; render(); }));
+      }
+
+      // --- 13. 投稿履歴詳細画面 ---
+      function renderHistoryDetail(vc) {
+        const user = currentUser();
+        const item = user.history.find(h => h.id === state.selectedHistoryId) || user.history[0];
+        if (!item) { go('history'); return; }
+        const langMode = item.langMode || 'ja';
+        const langLabel = langMode === 'ja' ? '日本語' : langMode === 'en' ? 'English' : '日英併記';
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '履歴詳細', leftBtn: { id: 'hd-back-btn', label: '一覧に戻る' } })}
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            <div class="flex flex-col gap-xs px-xs">
+              <div class="flex flex-row flex-wrap items-center gap-xs">
+                ${UI.StatusBadge({ label: statusLabel(item.statusCode || item.status), tone: statusTone(item.statusCode || item.status) })}
+                ${item.selfPosted ? UI.StatusBadge({ label: '投稿済み（自己申告・SNS非連携）', tone: 'success' }) : ''}
+                ${UI.StatusBadge({ label: item.sns, tone: 'neutral', icon: 'share' })}
+                ${UI.StatusBadge({ label: `言語：${langLabel}`, tone: 'neutral', icon: 'translate' })}
+              </div>
+              <p class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">作成：${esc(item.createdAt)} ／ 最終更新：${esc(item.updatedAt)}</p>
+            </div>
+
+            <article class="bg-surface-container border border-outline border-t-2 border-t-accent rounded-md p-md flex flex-col gap-md">
+              <div class="flex flex-row items-center justify-between border-b border-accent/40 pb-sm">
+                <span class="font-label text-label-md text-on-surface-variant">投稿先：${esc(item.sns)}</span>
+                <span class="font-label text-label-md text-primary">言語：${langLabel}</span>
+              </div>
+
+              <div class="flex flex-row flex-wrap gap-sm">
+                ${item.photos.map((p, i) => `
+                  <div class="w-[100px] flex flex-col gap-xs">
+                    <img src="${p.src}" ${IMG_FALLBACK_ATTR} alt="${esc(p.name)}" class="w-full h-24 object-cover rounded-sm border border-outline">
+                    <span class="font-body text-label-md font-normal text-on-surface-variant">${i + 1}枚目</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              ${['Instagram', 'Facebook'].filter(t => item.sns.includes(t)).map(t => {
+                const post = item.posts[t];
+                const stats = computePostStats(post, langMode);
+                return `
+                  <div class="pt-md border-t border-accent/40 flex flex-col gap-xs">
+                    <div class="flex flex-row items-center justify-between gap-sm">
+                      <span class="font-title text-title-md text-primary">${t}</span>
+                      <span class="font-body text-label-md font-normal text-on-surface-variant tabular-nums">${stats.totalChars}文字 / タグ${stats.tagCount}個</span>
+                    </div>
+                    ${(langMode === 'ja' || langMode === 'both') ? `
+                      <p class="font-body text-body-md font-normal text-on-surface whitespace-pre-line">${esc(post.jaText || '（未入力）')}</p>
+                      <p class="font-body text-label-md font-normal text-primary">${esc((post.jaHashtags || []).join(' '))}</p>
+                    ` : ''}
+                    ${(langMode === 'en' || langMode === 'both') ? `
+                      <p class="font-body text-body-md font-normal text-on-surface whitespace-pre-line ${langMode === 'both' ? 'pt-xs border-t border-outline' : ''}">${esc(post.enText || '（英語文未生成）')}</p>
+                      <p class="font-body text-label-md font-normal text-primary">${esc((post.enHashtags || []).join(' '))}</p>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </article>
+
+            <div class="flex flex-col gap-sm">
+              ${UI.PrimaryButton({ id: 'hd-edit-btn', label: item.stage === 'preGen' ? '下書きの続きから再開する' : '投稿内容を編集する', icon: 'edit' })}
+              ${UI.SecondaryButton({ id: 'hd-mark-btn', label: item.selfPosted ? '投稿済み（自己申告）を解除する' : '投稿済みとして記録する（自己申告）' })}
+              ${UI.SecondaryButton({ id: 'hd-del-btn', label: '履歴を削除する', danger: true })}
+            </div>
+          </main>
+        `;
+        document.getElementById('hd-back-btn').addEventListener('click', () => go('history'));
+        document.getElementById('hd-edit-btn').addEventListener('click', () => {
+          loadHistoryIntoDraft(item);
+          go(item.stage === 'preGen' ? 'photoInput' : 'postEdit');
+        });
+        document.getElementById('hd-mark-btn').addEventListener('click', () => { item.selfPosted = !item.selfPosted; render(); });
+        document.getElementById('hd-del-btn').addEventListener('click', () => {
+          openModal({
+            title: '履歴を削除しますか？',
+            body: 'この操作は取り消せません。なお、アプリ内の履歴を削除しても、実際のInstagramやFacebook上の投稿は削除されません。',
+            confirmText: '削除する',
+            cancelText: 'キャンセル',
+            danger: true,
+            onConfirm: () => {
+              user.history = user.history.filter(h => h.id !== item.id);
+              go('history');
+            }
+          });
+        });
+      }
+
+      // --- 14. 工芸品情報画面（18項目・折りたたみセクション・種類様式タブ・画像非提示） ---
+      function renderCraftInfo(vc) {
+        const user = currentUser();
+        const c = CRAFTS_DB[user.selectedCraft || '美濃焼'];
+        const isEn = state.craftInfoLang === 'en';
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '工芸品情報', leftBtn: { id: 'ci-back-btn', label: 'ホーム' }, rightBadge: '閲覧専用' })}
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            <div class="p-sm rounded-sm bg-warning-container text-on-warning-container border border-warning font-body text-label-md">
+              ※表示内容はプロトタイプ用のサンプル（仮データ）です。公式資料での検証・確定前項目を含みます。
+            </div>
+
+            <div class="flex flex-row gap-xs p-xs bg-surface-container border border-outline rounded-md">
+              <button type="button" data-cilang="ja" class="ci-lang-btn flex-1 min-h-[48px] rounded-sm font-label text-label-lg cursor-pointer ${!isEn ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}">日本語</button>
+              <button type="button" data-cilang="en" class="ci-lang-btn flex-1 min-h-[48px] rounded-sm font-label text-label-lg cursor-pointer ${isEn ? 'bg-primary text-on-primary' : 'text-on-surface-variant'}">English</button>
+            </div>
+
+            <article class="bg-surface-container border border-outline border-t-2 border-t-accent rounded-md p-md flex flex-col gap-md">
+              <h1 class="font-display text-headline-lg text-primary">${esc(isEn ? c.enName : c.name)}</h1>
+              <div class="w-full min-h-[120px] p-md rounded-sm border border-dashed border-outline bg-surface flex flex-col items-center justify-center gap-xs text-center">
+                <span class="material-symbols-outlined text-title-lg text-on-surface-variant">add_photo_alternate</span>
+                <span class="font-label text-label-md text-on-surface">${isEn ? 'Representative Image (User Upload)' : '代表的な画像（ユーザー自身が登録予定）'}</span>
+                <span class="font-body text-label-md font-normal text-on-surface-variant">${isEn ? 'Not supplied by the system' : '※システム側からは提示しない運用です'}</span>
+              </div>
+              <div class="pt-sm border-t border-accent/40 flex flex-col gap-xs">
+                <span class="font-body text-label-md font-normal text-on-surface-variant">出典名称：${esc(c.meta.sourceName)}</span>
+                <span class="font-body text-label-md font-normal text-on-surface-variant">出典資料：${esc(c.meta.sourceRef)}</span>
+                <span class="font-body text-label-md font-normal text-on-surface-variant">参照URL：${esc(c.meta.sourceUrl)}</span>
+                <span class="font-body text-label-md font-normal text-on-surface-variant">情報確認日：${esc(c.meta.verifiedDate)}</span>
+                <span class="font-body text-label-md font-normal text-on-surface-variant">画像方針：${esc(c.meta.imageLicense)}</span>
+              </div>
+            </article>
+
+            <div class="flex flex-col gap-sm">
+              ${c.sections.map((sec, idx) => {
+                const open = !!state.craftInfoOpenSections[idx];
+                return `
+                  <article class="bg-surface-container border border-outline rounded-md overflow-hidden">
+                    <button type="button" data-sidx="${idx}" class="ci-sec-btn w-full min-h-[52px] px-md py-sm flex flex-row items-center justify-between text-left cursor-pointer">
+                      <span class="font-title text-title-md text-on-surface">${esc(sec.title)}</span>
+                      <span class="material-symbols-outlined text-title-md text-primary">${open ? 'expand_less' : 'expand_more'}</span>
+                    </button>
+                    ${open ? `
+                      <div class="px-md pb-md flex flex-col gap-md border-t border-outline pt-sm">
+                        ${sec.items.map(it => {
+                          if (it.type === 'tabs' && Array.isArray(it.tabs) && it.tabs.length > 0) {
+                            const activeTabIdx = state.craftInfoStyleTab < it.tabs.length ? state.craftInfoStyleTab : 0;
+                            const activeTab = it.tabs[activeTabIdx];
+                            return `
+                              <div class="flex flex-col gap-xs">
+                                <span class="font-label text-label-md text-on-surface-variant">${esc(it.label)}</span>
+                                <div class="flex flex-row flex-wrap gap-xs">
+                                  ${it.tabs.map((t, tidx) => `
+                                    <button type="button" data-tidx="${tidx}" class="ci-style-tab-btn px-md py-xs min-h-[48px] rounded-sm font-label text-label-md border cursor-pointer ${tidx === activeTabIdx ? 'bg-primary text-on-primary border-primary' : 'bg-surface text-on-surface-variant border-outline'}">
+                                      ${esc(isEn ? t.tabEn : t.tabJa)}
+                                    </button>
+                                  `).join('')}
+                                </div>
+                                <div class="p-sm rounded-sm bg-surface border border-outline font-body text-body-md text-on-surface">
+                                  ${esc(isEn ? activeTab.descEn : activeTab.descJa)}
+                                </div>
+                              </div>
+                            `;
+                          }
+                          if (it.type === 'image_slot') {
+                            return `
+                              <div class="flex flex-col gap-xs">
+                                <span class="font-label text-label-md text-on-surface-variant">${esc(it.label)}</span>
+                                <div class="p-sm rounded-sm border border-dashed border-outline bg-surface font-body text-label-md text-on-surface-variant">
+                                  ${esc(isEn ? it.en : it.ja)}
+                                </div>
+                              </div>
+                            `;
+                          }
+                          return `
+                            <div class="flex flex-col gap-xs">
+                              <span class="font-label text-label-md text-on-surface-variant">${esc(it.label)}</span>
+                              <span class="font-body text-body-md text-on-surface">${esc(isEn ? it.en : it.ja)}</span>
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                    ` : ''}
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </main>
+        `;
+        document.getElementById('ci-back-btn').addEventListener('click', () => go('home'));
+        document.querySelectorAll('.ci-lang-btn').forEach(b => b.addEventListener('click', () => { state.craftInfoLang = b.dataset.cilang; render(); }));
+        document.querySelectorAll('.ci-sec-btn').forEach(b => b.addEventListener('click', () => {
+          const i = Number(b.dataset.sidx);
+          state.craftInfoOpenSections[i] = !state.craftInfoOpenSections[i];
+          render();
+        }));
+        document.querySelectorAll('.ci-style-tab-btn').forEach(b => b.addEventListener('click', () => {
+          state.craftInfoStyleTab = Number(b.dataset.tidx);
+          render();
+        }));
+      }
+
+      // --- 15. アカウント設定画面（ユーザーデータ完全削除＋開発者モード分離） ---
+      function renderSettings(vc) {
+        const user = currentUser();
+        vc.innerHTML = `
+          ${UI.AppHeader({ title: '設定' })}
+          <main class="flex-1 px-md py-lg pb-24 flex flex-col gap-lg">
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-md">
+              <h2 class="font-title text-title-md text-on-surface">アカウント情報</h2>
+              <div><span class="font-label text-label-md text-on-surface-variant block">ユーザー名</span><span class="font-body text-body-lg text-on-surface">${esc(user.displayName)}（${esc(user.username)}）</span></div>
+              <div class="pt-sm border-t border-outline"><span class="font-label text-label-md text-on-surface-variant block">利用中の工芸品</span><span class="font-body text-body-lg text-primary">${esc(user.selectedCraft || '未選択')}</span></div>
+            </section>
+
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <h2 class="font-title text-title-md text-on-surface">アプリ・AI利用について</h2>
+              <p class="font-body text-body-md text-on-surface-variant">アプリ名：匠つむぎ（最終モックアップ版）</p>
+              <p class="font-body text-body-md text-on-surface-variant">投稿作成時に選択した写真と作品概要は、画像認識および文章生成のため外部AIサービスへ送信されます。個人情報や機密情報が含まれる写真は送信しないでください。</p>
+              <p class="font-body text-label-md text-on-surface-variant">※モックアップのためデータはページ再読み込み時に初期化されます（実装版ではFastAPI＋SQLiteに保存）。</p>
+            </section>
+
+            <div class="flex flex-col gap-sm">
+              ${UI.SecondaryButton({ id: 'set-logout-btn', label: 'ログアウト', icon: 'logout' })}
+              ${UI.SecondaryButton({ id: 'set-del-btn', label: 'アカウントを削除する', danger: true })}
+            </div>
+
+            <section class="bg-surface-container border border-outline rounded-md p-md flex flex-col gap-sm">
+              <label class="min-h-[48px] flex flex-row items-center justify-between gap-sm cursor-pointer">
+                <span class="font-label text-label-md text-on-surface-variant">開発者・デモモード</span>
+                <input type="checkbox" id="set-dev-mode" class="w-5 h-5 rounded-sm text-primary" ${state.devMode ? 'checked' : ''}>
+              </label>
+              ${state.devMode ? `
+                <div class="flex flex-col gap-sm pt-sm border-t border-outline">
+                  <span class="font-label text-label-md text-on-surface-variant">エラー再現シミュレーション（開発者・デモモード）</span>
+                  <label class="min-h-[48px] flex flex-row items-center gap-sm cursor-pointer">
+                    <input type="checkbox" id="dev-fail-rec" class="w-5 h-5 rounded-sm text-primary" ${state.devFlags.failRecognition ? 'checked' : ''}>
+                    <span class="font-body text-label-md">AI画像認識の失敗を再現する</span>
+                  </label>
+                  <label class="min-h-[48px] flex flex-row items-center gap-sm cursor-pointer">
+                    <input type="checkbox" id="dev-fail-txt" class="w-5 h-5 rounded-sm text-primary" ${state.devFlags.failTextGen ? 'checked' : ''}>
+                    <span class="font-body text-label-md">AI投稿文生成の失敗を再現する</span>
+                  </label>
+                  <label class="min-h-[48px] flex flex-row items-center gap-sm cursor-pointer">
+                    <input type="checkbox" id="dev-fail-en" class="w-5 h-5 rounded-sm text-primary" ${state.devFlags.failEnGen ? 'checked' : ''}>
+                    <span class="font-body text-label-md">英語投稿文生成の失敗を再現する</span>
+                  </label>
+                </div>
+              ` : ''}
+            </section>
+          </main>
+        `;
+        document.getElementById('set-dev-mode').addEventListener('change', e => { state.devMode = e.target.checked; render(); });
+        const recCb = document.getElementById('dev-fail-rec');
+        const txtCb = document.getElementById('dev-fail-txt');
+        const enCb = document.getElementById('dev-fail-en');
+        if (recCb) recCb.addEventListener('change', e => { state.devFlags.failRecognition = e.target.checked; });
+        if (txtCb) txtCb.addEventListener('change', e => { state.devFlags.failTextGen = e.target.checked; });
+        if (enCb) enCb.addEventListener('change', e => { state.devFlags.failEnGen = e.target.checked; });
+
+        document.getElementById('set-logout-btn').addEventListener('click', () => {
+          state.currentUsername = null;
+          resetWorkingState();
+          go('login');
+        });
+        document.getElementById('set-del-btn').addEventListener('click', () => {
+          openModal({
+            title: 'アカウントを削除しますか？',
+            body: 'アカウントを削除すると、このユーザーの下書きや投稿履歴もすべて削除され、同じアカウントで再度ログインできなくなります。',
+            confirmText: '削除してログイン画面へ',
+            cancelText: 'キャンセル',
+            danger: true,
+            onConfirm: () => {
+              const delKey = state.currentUsername;
+              delete state.accounts[delKey];
+              state.currentUsername = null;
+              resetWorkingState();
+              go('login');
+            }
+          });
+        });
+      }
+
+      render();
+    })();
+  </script>
+
+
+</body></html>
