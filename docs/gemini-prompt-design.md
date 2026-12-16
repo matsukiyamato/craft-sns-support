@@ -1,6 +1,6 @@
 # Gemini モデル選定・入力量設計・生成プロンプト設計書
 
-- バージョン：0.9（2026年12月16日、工芸情報の切り詰め上限を正式値化）
+- バージョン：0.10（2026年12月16日、humanizer 簡易版を作成し英語プロンプトへ組み込み）
 - 改訂メモ：モデルは gemini-3.5-flash-lite に決定。英語は任意生成（日本語をもとに生成）、日本語の再生成は3回まで、を決定事項として反映。工芸情報の分量はリポジトリのモック ver1.2 の CRAFTS_DB 実測に合わせた
 - 基準文書：要件定義書 v3.0、API設計書 v0.2、技術選定書 v0.2
 - 位置づけ：U12（Gemini モデル・無料枠制限値）への設計回答案。使用モデルは gemini-3.5-flash-lite で決定済み。残る確認は、チーム各自の AI Studio で実際の制限値が想定どおりかを見ること
@@ -158,6 +158,7 @@ This is not a literal translation: keep the meaning and facts, but write it the 
 
 Rules:
 - Use only the facts in the Japanese post and the glossary below. Do not add new facts about the product.
+- Style: follow the humanizer lite rules (humanizer-lite-for-generation.md). In short: avoid overused AI words (delve, tapestry, vibrant, testament, showcase, pivotal), the "not just X, but Y" construction, em dashes, forced triads, inflated phrases ("stands as a testament to", "nestled in the heart of"), shallow -ing endings, and salesy superlatives. Write plain, concrete English in short sentences.
 - Use the fixed English craft name: {craft_en_name}
 - Return JSON only, with body and hashtags separated.
 - Hashtags in English; keep craft-related Japanese terms only when the glossary gives them.
