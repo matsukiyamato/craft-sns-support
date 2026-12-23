@@ -7,7 +7,7 @@ import { colors } from '../constants/theme';
 import { useDemo } from '../contexts/DemoContext';
 
 export default function LoginScreen() {
-  const { profile, setProfile } = useDemo();
+  const { profile, setProfile, getSelectedCraft } = useDemo();
 
   const [username, setUsername] = useState(profile?.username ?? '');
   const [password, setPassword] = useState('');
@@ -22,14 +22,14 @@ export default function LoginScreen() {
 
     const name = username.trim();
 
-    const craft =
-      profile?.username === name
-        ? profile.craft
-        : name === 'kutani_kobo'
-          ? '九谷焼'
-          : name === 'tokoname_kobo'
-            ? '常滑焼'
-            : '美濃焼';
+    const defaultCraft =
+      name === 'kutani_kobo'
+        ? '九谷焼'
+        : name === 'tokoname_kobo'
+          ? '常滑焼'
+          : '美濃焼';
+
+    const craft = getSelectedCraft(name, defaultCraft);
 
     setProfile({ username: name, craft });
     setPassword('');
