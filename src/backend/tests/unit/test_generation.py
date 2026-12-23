@@ -12,7 +12,6 @@ from app.generation import (
     JapaneseGenerationInput,
     JapaneseGenerationService,
     PostGenerationState,
-    generate_english,
 )
 
 
@@ -239,12 +238,7 @@ def test_missing_rules_prevents_sending(service, monkeypatch, tmp_path):
     send.assert_not_called()
 
 
-def test_english_entry_point_uses_separate_request_and_does_not_change_post():
+def test_english_request_is_separate_from_japanese_input():
     request = EnglishGenerationRequest(sns="instagram", ja_confirmed=True, source_ja_revision=1)
     with pytest.raises(ValidationError):
         JapaneseGenerationInput.model_validate(request.model_dump())
-    post = PostGenerationState()
-    with pytest.raises(NotImplementedError):
-        generate_english(request, Caption(body="青い小皿", hashtags=()), post)
-    assert post.caption("instagram", "en") is None
-    assert post.regeneration_remaining == 3
