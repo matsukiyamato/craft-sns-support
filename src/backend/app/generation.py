@@ -7,7 +7,16 @@ from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal, Protocol
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    model_validator,
+)
 
 BODY_LIMIT = 500
 HASHTAG_LIMIT = 10
@@ -43,10 +52,16 @@ def validate_hashtag(value: str) -> str:
     return validate_text(value)
 
 
+def add_hashtag_prefix(value: object, info: ValidationInfo) -> object:
+    if info.context and info.context.get("normalize_generated_hashtags") and isinstance(value, str):
+        return value if value.startswith("#") else f"#{value}"
+    return value
+
+
 Text = Annotated[str, AfterValidator(validate_text)]
 NonblankText = Annotated[str, AfterValidator(validate_nonblank)]
 FeatureText = Annotated[NonblankText, Field(max_length=30)]
-Hashtag = Annotated[str, AfterValidator(validate_hashtag)]
+Hashtag = Annotated[str, BeforeValidator(add_hashtag_prefix), AfterValidator(validate_hashtag)]
 
 
 class GenerationDTO(BaseModel):
@@ -147,7 +162,7 @@ def parse_caption(raw: str | None) -> Caption:
     if raw is None:
         raise GenerationError("AI_INVALID_RESPONSE")
     try:
-        return Caption.model_validate_json(raw)
+        return Caption.model_validate_json(raw, context={"normalize_generated_hashtags": True})
     except ValidationError:
         raise GenerationError("AI_INVALID_RESPONSE") from None
 

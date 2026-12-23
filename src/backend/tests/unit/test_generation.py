@@ -126,6 +126,21 @@ def test_limits_return_safe_candidates(service, body_size, tag_count, fields):
     assert post.caption("instagram", "ja") == result.caption
 
 
+def test_generation_adds_missing_hashtag_prefixes_before_saving(service):
+    generation, send = service
+    send.return_value = '{"body":"青い小皿","hashtags":["美濃焼","#小皿","陶器"]}'
+    post = PostGenerationState()
+    result = generation.generate(JapaneseGenerationInput.model_validate(input_data()), post)
+    assert result.limit_status == "OK"
+    assert result.caption.hashtags == ("#美濃焼", "#小皿", "#陶器")
+    assert post.caption("instagram", "ja") == result.caption
+
+
+def test_caption_still_requires_hashtag_prefix_outside_generation_parsing():
+    with pytest.raises(ValidationError):
+        Caption(body="青い小皿", hashtags=("美濃焼",))
+
+
 @pytest.mark.parametrize(
     "response",
     [
@@ -135,9 +150,12 @@ def test_limits_return_safe_candidates(service, body_size, tag_count, fields):
         '{"body":12,"hashtags":[]}',
         '{"body":"本文","hashtags":"#陶"}',
         '{"body":"本文","hashtags":[12]}',
+        '{"body":"本文","hashtags":[""]}',
         '{"body":"本文","hashtags":["#"]}',
         '{"body":"本文","hashtags":["##陶"]}',
+        '{"body":"本文","hashtags":["青#色"]}',
         '{"body":"本文","hashtags":["#青 色"]}',
+        '{"body":"本文","hashtags":["青 色"]}',
         '{"body":"本文","hashtags":[],"post_id":"internal"}',
         json.dumps({"body": "陶" * 2201, "hashtags": []}),
         json.dumps({"body": "本文", "hashtags": [f"#陶{number}" for number in range(31)]}),
