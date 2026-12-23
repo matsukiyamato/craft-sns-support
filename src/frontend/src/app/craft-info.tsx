@@ -1,108 +1,171 @@
-import { ChoiceTabs } from '../components/DesignParts';
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Text, View, StyleSheet } from 'react-native';
+import { Text, TextInput, View, StyleSheet } from 'react-native';
 
 import { Screen, Card, AppButton } from '../components/ui';
 import { colors } from '../constants/theme';
 import { useDemo } from '../contexts/DemoContext';
-
-const craftData = {
-  美濃焼: {
-    reading: 'みのやき',
-    nameEn: 'Mino Ware',
-    region: '岐阜県',
-    regionEn: 'Gifu Prefecture',
-    styles: ['志野', '織部', '黄瀬戸', '瀬戸黒'],
-    stylesEn: ['Shino', 'Oribe', 'Kiseto', 'Setoguro'],
-  },
-  九谷焼: {
-    reading: 'くたにやき',
-    nameEn: 'Kutani Ware',
-    region: '石川県',
-    regionEn: 'Ishikawa Prefecture',
-    styles: ['古九谷風', '木米風', '吉田屋風'],
-    stylesEn: ['Ko-Kutani', 'Mokubei', 'Yoshidaya'],
-  },
-  常滑焼: {
-    reading: 'とこなめやき',
-    nameEn: 'Tokoname Ware',
-    region: '愛知県',
-    regionEn: 'Aichi Prefecture',
-    styles: ['朱泥', '烏泥・黒泥', '自然釉・焼締め'],
-    stylesEn: ['Shudei', 'Black Clay', 'Natural Ash'],
-  },
-};
+import {
+  cloneCraftInfo,
+  countCharacters,
+  validateCraftInfo,
+  MAX_CRAFT_TEXT_LENGTH,
+} from '../data/craftInfo';
+import type { CraftInfo } from '../data/craftInfo';
 
 const groups = [
   {
     title: '基本情報・概要',
-    titleEn: 'Basic Information',
     items: [
-      [1, '工芸品の名称', 'Craft Name'],
-      [2, '都道府県・産地', 'Origin'],
-      [3, '工芸品の概要', 'Overview'],
-      [4, '代表的な画像', 'Representative Image'],
+      [1, '工芸品の名称'],
+      [2, '都道府県・産地'],
+      [3, '工芸品の概要'],
+      [4, '代表的な画像'],
     ],
   },
   {
     title: '歴史・特徴・種類・技法',
-    titleEn: 'History and Techniques',
     items: [
-      [5, '歴史', 'History'],
-      [6, '特徴', 'Characteristics'],
-      [7, '種類・様式', 'Types and Styles'],
-      [8, '原材料', 'Materials'],
-      [9, '伝統技法・製造方法', 'Traditional Techniques'],
-      [10, '釉薬・絵付け・装飾', 'Decoration'],
+      [5, '歴史'],
+      [6, '特徴'],
+      [7, '種類・様式'],
+      [8, '原材料'],
+      [9, '伝統技法・製造方法'],
+      [10, '釉薬・絵付け・装飾'],
     ],
   },
   {
     title: '商品・楽しみ方・文化',
-    titleEn: 'Products and Culture',
     items: [
-      [11, '代表的な商品', 'Products'],
-      [12, '使い方・楽しみ方', 'Usage'],
-      [13, '取り扱い・手入れ方法', 'Care'],
-      [14, '文化的背景', 'Cultural Background'],
-      [15, '認定・指定情報', 'Designation'],
+      [11, '代表的な商品'],
+      [12, '使い方・楽しみ方'],
+      [13, '取り扱い・手入れ方法'],
+      [14, '文化的背景'],
+      [15, '認定・指定情報'],
     ],
   },
   {
     title: '用語・発信・出典',
-    titleEn: 'Glossary and Sources',
     items: [
-      [16, '専門用語・用語解説', 'Glossary'],
-      [17, '発信キーワード', 'Keywords'],
-      [18, '公式サイト・出典', 'Sources'],
+      [16, '専門用語・用語解説'],
+      [17, '発信キーワード'],
+      [18, '公式サイト・出典'],
     ],
   },
-];
+] as const;
+
+type FieldProps = {
+  label: string;
+  value: string;
+  editing: boolean;
+  onChange: (value: string) => void;
+};
+
+function EditableText({
+  label,
+  value,
+  editing,
+  onChange,
+}: FieldProps) {
+  const count = countCharacters(value);
+
+  if (!editing) {
+    return (
+      <Text style={styles.description}>
+        {value.trim() || '未登録'}
+      </Text>
+    );
+  }
+
+  return (
+    <>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChange}
+        multiline
+        placeholder="内容を入力してください"
+        placeholderTextColor={colors.textMuted}
+        style={styles.input}
+      />
+
+      <Text style={
+        count > MAX_CRAFT_TEXT_LENGTH
+          ? styles.error
+          : styles.description
+      }>
+        {count} / {MAX_CRAFT_TEXT_LENGTH}文字
+      </Text>
+    </>
+  );
+}
 
 export default function CraftInfoScreen() {
-  const { profile } = useDemo();
+  const { profile, craftInfo, updateCraftInfo } = useDemo();
 
   const craft = profile?.craft ?? '美濃焼';
-  const data = craftData[craft];
 
-  const [english, setEnglish] = useState(false);
+  const [draft, setDraft] = useState<CraftInfo | null>(null);
   const [opened, setOpened] = useState([true, true, false, false]);
   const [selectedStyle, setSelectedStyle] = useState(0);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
-  function getValue(id: number) {
-    if (id === 1) return english ? data.nameEn : craft;
-    if (id === 2) return english ? data.regionEn : data.region;
+  const editing = draft !== null;
+  const data = draft ?? craftInfo;
 
-    return english
-      ? 'Not verified / Sample information'
-      : '詳細情報は登録予定です（仮データ）';
+  function edit() {
+    setDraft(cloneCraftInfo(craftInfo));
+    setMessage('');
+    setError('');
   }
+
+  function cancel() {
+    setDraft(null);
+    setError('');
+    setMessage('編集をキャンセルしました。');
+  }
+
+  function save() {
+    if (!draft || !validateCraftInfo(draft)) {
+      setError('文字数または入力内容を確認してください。');
+      return;
+    }
+
+    if (!updateCraftInfo(draft)) {
+      setError('保存できませんでした。');
+      return;
+    }
+
+    setDraft(null);
+    setError('');
+    setMessage('工芸品情報を保存しました。');
+  }
+
+  function changeImage() {
+    setDraft((previous) => previous ? {
+      ...previous,
+      representativeImage:
+        previous.representativeImage === 'demo'
+          ? 'demo-alt'
+          : 'demo',
+    } : previous);
+  }
+
+  const currentStyle = data.styles[selectedStyle];
+
+  const styleCount = countCharacters(
+    data.styles.map((item) =>
+      item.name + item.description
+    ).join('')
+  );
 
   return (
     <Screen>
       <AppButton
         title="ホームへ戻る"
         secondary
+        disabled={editing}
         onPress={() => router.replace('/home')}
       />
 
@@ -110,71 +173,211 @@ export default function CraftInfoScreen() {
 
       <Card>
         <Text style={styles.notice}>
-          プロトタイプ用の仮データです。
+          デモ用の情報です。公式確認済みの情報ではありません。
         </Text>
-        <Text style={styles.heading}>
-          {english ? data.nameEn : craft}
-        </Text>
-        <Text>{data.reading}</Text>
-        <Text>情報確認日：未確認</Text>
 
-        <AppButton
-          title={english ? '日本語に切り替え' : 'English'}
-          secondary
-          onPress={() => setEnglish(!english)}
+        <Text style={styles.heading}>{craft}</Text>
+
+        <Text style={styles.title}>読み仮名</Text>
+
+        <EditableText
+          label="読み仮名"
+          value={data.reading}
+          editing={editing}
+          onChange={(value) =>
+            setDraft((previous) =>
+              previous ? { ...previous, reading: value } : previous
+            )
+          }
         />
+
+        {!editing && (
+          <AppButton
+            title="工芸品情報を編集する"
+            disabled={!profile}
+            onPress={edit}
+          />
+        )}
+
+        {message ? (
+          <Text style={styles.success}>{message}</Text>
+        ) : null}
       </Card>
 
       {groups.map((group, index) => (
         <Card key={group.title}>
           <AppButton
-            title={`${english ? group.titleEn : group.title} ${opened[index] ? '−' : '＋'}`}
+            title={`${group.title} ${opened[index] ? '−' : '＋'}`}
             secondary
             onPress={() =>
-              setOpened((prev) =>
-                prev.map((value, i) => i === index ? !value : value)
+              setOpened((previous) =>
+                previous.map((value, i) =>
+                  i === index ? !value : value
+                )
               )
             }
           />
 
-          {opened[index] && group.items.map(([id, ja, en]) => (
+          {opened[index] && group.items.map(([id, label]) => (
             <View key={id} style={styles.item}>
               <Text style={styles.title}>
-                {id}. {english ? en : ja}
+                {id}. {label}
               </Text>
 
-              {id === 4 ? (
-                <View style={styles.image}>
-                  <Text style={styles.description}>
-                    代表画像は工房・担当者側で登録予定
-                  </Text>
-                </View>
-              ) : id === 7 ? (
+              {id === 1 ? (
                 <>
-                  <ChoiceTabs
-                    options={english ? data.stylesEn : data.styles}
-                    selected={(english ? data.stylesEn : data.styles)[selectedStyle]}
-                    onSelect={(name) =>
-                      setSelectedStyle(
-                        (english ? data.stylesEn : data.styles).indexOf(name)
-                      )
-                    }
-                  />
-
+                  <Text>{craft}</Text>
                   <Text style={styles.description}>
-                    {(english ? data.stylesEn : data.styles)[selectedStyle]}
-                    {english ? ': Sample description' : 'の説明（仮データ）'}
+                    名称はホーム画面から変更できます。
                   </Text>
                 </>
+              ) : id === 4 ? (
+                <>
+                  <View style={[
+                    styles.image,
+                    data.representativeImage === 'demo'
+                      ? styles.imageA
+                      : data.representativeImage === 'demo-alt'
+                        ? styles.imageB
+                        : undefined,
+                  ]}>
+                    <Text style={styles.description}>
+                      {data.representativeImage === 'demo'
+                        ? 'デモ画像 A'
+                        : data.representativeImage === 'demo-alt'
+                          ? 'デモ画像 B'
+                          : '代表画像は未登録です'}
+                    </Text>
+                  </View>
+
+                  {editing && (
+                    <>
+                      <AppButton
+                        title={data.representativeImage
+                          ? 'デモ画像を変更する'
+                          : 'デモ画像を登録する'}
+                        secondary
+                        onPress={changeImage}
+                      />
+
+                      <AppButton
+                        title="代表画像を削除する"
+                        secondary
+                        disabled={!data.representativeImage}
+                        onPress={() =>
+                          setDraft((previous) => previous ? {
+                            ...previous,
+                            representativeImage: null,
+                          } : previous)
+                        }
+                      />
+
+                      <Text style={styles.description}>
+                        画像の変更は保存時に確定します。
+                      </Text>
+                    </>
+                  )}
+                </>
+              ) : id === 7 ? (
+                <>
+                  {data.styles.map((item, styleIndex) => (
+                    <AppButton
+                      key={styleIndex}
+                      title={item.name || '名称未登録'}
+                      secondary={selectedStyle !== styleIndex}
+                      onPress={() => setSelectedStyle(styleIndex)}
+                    />
+                  ))}
+
+                  {currentStyle && (
+                    <>
+                      {editing && (
+                        <EditableText
+                          label="様式の名称"
+                          value={currentStyle.name}
+                          editing={true}
+                          onChange={(value) =>
+                            setDraft((previous) => previous ? {
+                              ...previous,
+                              styles: previous.styles.map((item, i) =>
+                                i === selectedStyle
+                                  ? { ...item, name: value }
+                                  : item
+                              ),
+                            } : previous)
+                          }
+                        />
+                      )}
+
+                      <EditableText
+                        label="様式の説明"
+                        value={currentStyle.description}
+                        editing={editing}
+                        onChange={(value) =>
+                          setDraft((previous) => previous ? {
+                            ...previous,
+                            styles: previous.styles.map((item, i) =>
+                              i === selectedStyle
+                                ? { ...item, description: value }
+                                : item
+                            ),
+                          } : previous)
+                        }
+                      />
+                    </>
+                  )}
+
+                  {editing && (
+                    <Text style={
+                      styleCount > MAX_CRAFT_TEXT_LENGTH
+                        ? styles.error
+                        : styles.description
+                    }>
+                      種類・様式の合計：{styleCount} / 200文字
+                    </Text>
+                  )}
+                </>
               ) : (
-                <Text style={styles.description}>
-                  {getValue(Number(id))}
-                </Text>
+                <EditableText
+                  label={label}
+                  value={data.fields[id]}
+                  editing={editing}
+                  onChange={(value) =>
+                    setDraft((previous) => previous ? {
+                      ...previous,
+                      fields: {
+                        ...previous.fields,
+                        [id]: value,
+                      },
+                    } : previous)
+                  }
+                />
               )}
             </View>
           ))}
         </Card>
       ))}
+
+      {editing && (
+        <Card>
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
+
+          <AppButton
+            title="編集内容を保存する"
+            onPress={save}
+          />
+
+          <AppButton
+            title="編集をキャンセルする"
+            secondary
+            onPress={cancel}
+          />
+        </Card>
+      )}
     </Screen>
   );
 }
@@ -204,6 +407,17 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: colors.border,
   },
+  input: {
+    minHeight: 64,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 16,
+    color: colors.text,
+    textAlignVertical: 'top',
+  },
   image: {
     minHeight: 140,
     borderWidth: 1,
@@ -213,5 +427,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: 16,
+  },
+  imageA: {
+    backgroundColor: '#E1E9F2',
+  },
+  imageB: {
+    backgroundColor: '#E4F0E5',
+  },
+  error: {
+    color: colors.error,
+    fontSize: 14,
+  },
+  success: {
+    color: colors.success,
   },
 });

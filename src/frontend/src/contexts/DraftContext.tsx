@@ -1,3 +1,5 @@
+import { useDemo } from './DemoContext';
+import { getUserState, updateUserState } from '../data/craftHistory';
 import { createContext, useContext, useState } from 'react';
 import type { ReactNode, Dispatch, SetStateAction } from 'react';
 
@@ -91,8 +93,46 @@ type DraftContextValue = {
 const DraftContext = createContext<DraftContextValue | null>(null);
 
 export function DraftProvider({ children }: { children: ReactNode }) {
-  const [draft, setDraft] = useState<Draft>(createDraft);
-  const [savedPosts, setSavedPosts] = useState<SavedPost[]>([]);
+  const { profile } = useDemo();
+  const username = profile?.username;
+
+  type UserDraftState = {
+    draft: Draft;
+    savedPosts: SavedPost[];
+  };
+
+  const [fallback] = useState<UserDraftState>(() => ({
+    draft: createDraft(),
+    savedPosts: [],
+  }));
+
+  const [entries, setEntries] =
+    useState<Map<string, UserDraftState>>(() => new Map());
+
+  const { draft, savedPosts } =
+    getUserState(entries, username, fallback);
+
+  const setDraft: Dispatch<SetStateAction<Draft>> = (action) => {
+    setEntries((previous) =>
+      updateUserState(previous, username, fallback, (current) => ({
+        ...current,
+        draft: typeof action === 'function'
+          ? action(current.draft)
+          : action,
+      }))
+    );
+  };
+
+  const setSavedPosts: Dispatch<SetStateAction<SavedPost[]>> = (action) => {
+    setEntries((previous) =>
+      updateUserState(previous, username, fallback, (current) => ({
+        ...current,
+        savedPosts: typeof action === 'function'
+          ? action(current.savedPosts)
+          : action,
+      }))
+    );
+  };
 
   return (
     <DraftContext.Provider
